@@ -1,0 +1,3 @@
+# generated from colcon_core/shell/template/hook_prepend_value.sh.em
+
+_colcon_prepend_unique_value PYTHONPATH "/home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg"

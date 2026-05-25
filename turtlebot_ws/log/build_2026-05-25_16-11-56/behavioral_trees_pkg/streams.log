@@ -1,0 +1,33 @@
+[1.183s] Invoking command in '/home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/src/behavioral_trees_pkg': PYTHONPATH=/home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/behavioral_trees_pkg/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/behavioral_trees_pkg build --build-base /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/build install --record /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/install.log --single-version-externally-managed install_data
+[1.483s] running egg_info
+[1.484s] creating ../../build/behavioral_trees_pkg/behavioral_trees_pkg.egg-info
+[1.485s] writing ../../build/behavioral_trees_pkg/behavioral_trees_pkg.egg-info/PKG-INFO
+[1.486s] writing dependency_links to ../../build/behavioral_trees_pkg/behavioral_trees_pkg.egg-info/dependency_links.txt
+[1.486s] writing entry points to ../../build/behavioral_trees_pkg/behavioral_trees_pkg.egg-info/entry_points.txt
+[1.486s] writing requirements to ../../build/behavioral_trees_pkg/behavioral_trees_pkg.egg-info/requires.txt
+[1.486s] writing top-level names to ../../build/behavioral_trees_pkg/behavioral_trees_pkg.egg-info/top_level.txt
+[1.486s] writing manifest file '../../build/behavioral_trees_pkg/behavioral_trees_pkg.egg-info/SOURCES.txt'
+[1.488s] reading manifest file '../../build/behavioral_trees_pkg/behavioral_trees_pkg.egg-info/SOURCES.txt'
+[1.490s] writing manifest file '../../build/behavioral_trees_pkg/behavioral_trees_pkg.egg-info/SOURCES.txt'
+[1.490s] running build
+[1.490s] running build_py
+[1.491s] creating /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/build
+[1.491s] creating /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/build/lib
+[1.491s] creating /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/build/lib/behavioral_trees_pkg
+[1.491s] copying behavioral_trees_pkg/__init__.py -> /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/build/lib/behavioral_trees_pkg
+[1.491s] running install
+[1.492s] running install_lib
+[1.492s] creating /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/behavioral_trees_pkg/lib/python3.10/site-packages/behavioral_trees_pkg
+[1.492s] copying /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/build/lib/behavioral_trees_pkg/__init__.py -> /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/behavioral_trees_pkg/lib/python3.10/site-packages/behavioral_trees_pkg
+[1.493s] byte-compiling /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/behavioral_trees_pkg/lib/python3.10/site-packages/behavioral_trees_pkg/__init__.py to __init__.cpython-310.pyc
+[1.493s] running install_data
+[1.494s] creating /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/behavioral_trees_pkg/share/ament_index
+[1.494s] creating /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/behavioral_trees_pkg/share/ament_index/resource_index
+[1.494s] creating /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/behavioral_trees_pkg/share/ament_index/resource_index/packages
+[1.494s] copying resource/behavioral_trees_pkg -> /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/behavioral_trees_pkg/share/ament_index/resource_index/packages
+[1.495s] copying package.xml -> /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/behavioral_trees_pkg/share/behavioral_trees_pkg
+[1.495s] running install_egg_info
+[1.497s] Copying ../../build/behavioral_trees_pkg/behavioral_trees_pkg.egg-info to /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/behavioral_trees_pkg/lib/python3.10/site-packages/behavioral_trees_pkg-0.0.0-py3.10.egg-info
+[1.498s] running install_scripts
+[1.526s] writing list of installed files to '/home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/install.log'
+[1.555s] Invoked command in '/home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/src/behavioral_trees_pkg' returned '0': PYTHONPATH=/home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/prefix_override:/usr/lib/python3/dist-packages/colcon_core/task/python/colcon_distutils_commands:/home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/behavioral_trees_pkg/lib/python3.10/site-packages:${PYTHONPATH} /usr/bin/python3 -W ignore:setup.py install is deprecated -W ignore:easy_install command is deprecated setup.py egg_info --egg-base ../../build/behavioral_trees_pkg build --build-base /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/build install --record /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/build/behavioral_trees_pkg/install.log --single-version-externally-managed install_data
