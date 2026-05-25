@@ -1,3 +1,0 @@
-[console_scripts]
-main_tree = behavioral_trees_pkg.main_tree:main
-
