@@ -71,7 +71,7 @@ def main():
     rclpy.init()
     
     root = create_root()
-    tree = py_trees_ros.trees.BehaviourTree(root=root, unicode_tree_debug=True)
+    tree = py_trees_ros.trees.BehaviourTree(root=root, unicode_tree_debug=False)
     
     try:
         tree.setup(timeout=15.0)
