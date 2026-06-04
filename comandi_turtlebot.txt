@@ -1,0 +1,18 @@
+# Spegnimento (robot deve essere undockato)
+ros2 service call /robot_power irobot_create_msgs/srv/RobotPower {}
+
+# Camera mentre robot dockato
+ros2 service call /oakd/start_camera std_srvs/srv/Trigger {}
+
+# Sincronizzazione
+sudo ntpdate ntp.unisa.it
+
+# Restart dei servizi
+bash turtlebot4_restart_services.bash 192.168.0.54
+
+Tempo di caricamento totale intorno alle 2 ore e mezza
+
+cd turtlebot4/diem_turtlebot_ws/src/map/
+ros2 launch turtlebot4_navigation localization.launch.py map:=diem_map.yaml
+ros2 launch turtlebot4_navigation nav2.launch.py
+ros2 launch turtlebot4_viz view_robot.launch.py
