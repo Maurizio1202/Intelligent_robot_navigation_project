@@ -17,3 +17,15 @@ cd turtlebot4/diem_turtlebot_ws/src/map/
 ros2 launch turtlebot4_navigation localization.launch.py map:=diem_map.yaml
 ros2 launch turtlebot4_navigation nav2.launch.py
 ros2 launch turtlebot4_viz view_robot.launch.py
+
+
+
+
+
+ros2 launch turtlebot4_navigation localization.launch.py map:=/home/thatsrux/Scrivania/Intelligent_robot_navigation_project/turtlebot_ws/src/map/diem_map.yaml
+
+ros2 launch turtlebot4_navigation nav2.launch.py
+
+ros2 launch turtlebot4_viz view_robot.launch.py
+
+Settare 2D Estimate Pose
