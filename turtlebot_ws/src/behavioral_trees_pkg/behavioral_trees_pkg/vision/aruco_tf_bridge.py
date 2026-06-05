@@ -139,8 +139,18 @@ class TargetDetector(Node):
                     pose_global.pose.position.y = ty + (pose_local.pose.position.x * math.sin(yaw) + pose_local.pose.position.y * math.cos(yaw))
                     pose_global.pose.position.z = 0.0
                     
-                    # Allineiamo l'orientamento del goal verso la persona per mantenere il contatto visivo
-                    pose_global.pose.orientation.w = 1.0 
+                    # --- FIX: CALCOLO DELL'ORIENTAMENTO CORRETTO (GUARDARE IL TARGET) ---
+                    # 1. Calcoliamo l'angolo relativo della persona rispetto al robot (in radianti)
+                    angle_to_target = math.atan2(pose_local.pose.position.y, pose_local.pose.position.x)
+                    
+                    # 2. L'orientamento finale assoluto sulla mappa è l'orientamento attuale del robot + l'angolo verso il target
+                    goal_yaw = yaw + angle_to_target
+                    
+                    # 3. Convertiamo il nuovo angolo (goal_yaw) in un quaternione valido per Nav2
+                    pose_global.pose.orientation.x = 0.0
+                    pose_global.pose.orientation.y = 0.0
+                    pose_global.pose.orientation.z = math.sin(goal_yaw / 2.0)
+                    pose_global.pose.orientation.w = math.cos(goal_yaw / 2.0)
                     
                     # Pubblichiamo la posa globale sulla Blackboard tramite il topic dedicato
                     self.pose_pub.publish(pose_global)
