@@ -1,0 +1,10 @@
+cd ~/Intelligent_Robot_Navigation/turtlebot_project_ws
+
+# Inizializza rosdep (se l'hai già fatto in passato darà errore, non preoccuparti e vai al comando successivo)
+sudo rosdep init
+
+# Aggiorna la lista dei pacchetti
+rosdep update
+
+# Installa tutte le dipendenze mancanti basate sulla cartella 'src'
+rosdep install --from-paths src --ignore-src -r -y
