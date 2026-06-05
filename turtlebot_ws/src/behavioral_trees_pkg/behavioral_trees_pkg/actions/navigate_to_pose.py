@@ -9,7 +9,7 @@ from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
 class Nav2NavigateToPose(ActionClientInterface):
     """
-    Nodo Action Client con DEBUG AVANZATO per leggere le risposte di Nav2.
+    Nodo Action Client coordinato con la classe base per evitare lo spam dei goal.
     """
     def __init__(self, name="Naviga_Verso_Target"):
         super().__init__(name, NavigateToPose, '/navigate_to_pose')
@@ -27,8 +27,7 @@ class Nav2NavigateToPose(ActionClientInterface):
         goal_msg = NavigateToPose.Goal()
         goal_msg.pose = target_pose
         
-        # AGGIORNAMENTO DEL TIMESTAMP: Fondamentale per Nav2! 
-        # Se il tempo è vecchio, Nav2 scarta il goal per "TF Timeout"
+        # Aggiornamento timestamp per prevenire TF Timeout in Nav2
         if hasattr(self, 'node') and self.node is not None:
             goal_msg.pose.header.stamp = self.node.get_clock().now().to_msg()
         
@@ -38,24 +37,27 @@ class Nav2NavigateToPose(ActionClientInterface):
         
         self.logger.info(f"▶️ INVIANDO GOAL A NAV2 -> Frame: '{frame}', X={x:.2f}, Y={y:.2f}")
         
-        # Invio asincrono e aggancio della callback di risposta
         self._goal_future = self._action_client.send_goal_async(goal_msg)
         self._goal_future.add_done_callback(self.goal_response_callback)
 
     def goal_response_callback(self, future):
-        """Questa funzione viene chiamata appena Nav2 decide se accettare o scartare il goal."""
-        goal_handle = future.result()
-        if not goal_handle.accepted:
-            self.logger.error("❌ NAV2 HA RIFIUTATO IL GOAL! (Controlla il terminale di Nav2 per il motivo)")
+        # FIX 1: Salva il goal handle nella variabile membro controllata dalla classe base
+        self._goal_handle = future.result()
+        if not self._goal_handle.accepted:
+            self.logger.error("❌ NAV2 HA RIFIUTATO IL GOAL!")
+            self._goal_handle = None  # Reset per permettere un nuovo invio al prossimo ciclo utile
             return
 
-        self.logger.info("✅ NAV2 HA ACCETTATO IL GOAL! Inizio a muovere le ruote...")
+        self.logger.info("✅ NAV2 HA ACCETTATO IL GOAL!")
         
-        # Ora chiediamo a Nav2 di avvisarci quando ha finito (o se fallisce a metà strada)
-        self._get_result_future = goal_handle.get_result_async()
-        self._get_result_future.add_done_callback(self.get_result_callback)
+        # FIX 2: Salva il futuro del risultato in self._result_future (atteso dalla classe base)
+        self._result_future = self._goal_handle.get_result_async()
+        self._result_future.add_done_callback(self.get_result_callback)
 
     def get_result_callback(self, future):
-        """Questa funzione viene chiamata quando il movimento finisce o fallisce."""
         status = future.result().status
         self.logger.info(f"🏁 NAVIGAZIONE CONCLUSA con codice di stato: {status}")
+        
+        # Resettiamo gli handle a fine corsa per consentire i successivi movimenti dell'albero
+        self._goal_handle = None
+        self._result_future = None

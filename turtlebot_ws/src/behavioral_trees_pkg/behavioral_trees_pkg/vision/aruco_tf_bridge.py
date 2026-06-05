@@ -7,19 +7,25 @@ from cv_bridge import CvBridge
 import cv2
 import math
 
+# Import per la gestione delle trasformazioni di coordinate (TF2)
+from tf2_ros import TransformException
+from tf2_ros.buffer import Buffer
+from tf2_ros.transform_listener import TransformListener
+
 class TargetDetector(Node):
     def __init__(self):
         super().__init__('target_detector')
         
-        # --- PARAMETRI FISICI (Modificali se necessario) ---
-        self.marker_size_meters = 0.15  # 15 cm, misura il lato del quadrato nero del tuo foglio!
-        self.focal_length = 584.559       # Lunghezza focale approssimativa della OAK-D preview
+        # --- PARAMETRI FISICI ---
+        self.marker_size_meters = 0.15  
+        self.focal_length = 584.559       
+        self.safe_distance_meters = 0.8  # Distanza di sicurezza dalla persona per non bucare la costmap
         
-        # Publisher compatibili con il nostro Behavior Tree
+        # Publisher compatibili con il Behavior Tree
         self.detected_pub = self.create_publisher(Bool, '/target_detected_status', 10)
         self.pose_pub = self.create_publisher(PoseStamped, '/target_pose_global', 10)
         
-        # Subscriber al topic compresso
+        # Sottoscrizione alle immagini
         self.camera_topic = '/oakd/rgb/preview/image_raw/compressed'
         self.subscription = self.create_subscription(
             CompressedImage,
@@ -29,9 +35,13 @@ class TargetDetector(Node):
         )
 
         self.bridge = CvBridge()
-        self.is_target_visible = False # Per log puliti
+        self.is_target_visible = False 
         
-        # Inizializzazione ArUco (Compatibilità OpenCV)
+        # Inizializzazione della libreria TF2 per convertire i frame da base_link a map
+        self.tf_buffer = Buffer()
+        self.tf_listener = TransformListener(self.tf_buffer, self)
+        
+        # Inizializzazione ArUco
         if hasattr(cv2.aruco, 'Dictionary_get'):
             self.aruco_dict = cv2.aruco.Dictionary_get(cv2.aruco.DICT_4X4_50)
             self.aruco_params = cv2.aruco.DetectorParameters_create()
@@ -39,7 +49,7 @@ class TargetDetector(Node):
             self.aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
             self.aruco_params = cv2.aruco.DetectorParameters()
             
-        self.get_logger().info('Nodo Visione Custom avviato. In attesa di immagini...')
+        self.get_logger().info('Nodo Visione con supporto TF2 Globale avviato.')
 
     def image_callback(self, msg):
         try:
@@ -48,7 +58,6 @@ class TargetDetector(Node):
             self.get_logger().error(f"Errore decompressione: {e}")
             return
 
-        # Rilevamento ArUco
         if hasattr(cv2.aruco, 'ArucoDetector'):
             detector = cv2.aruco.ArucoDetector(self.aruco_dict, self.aruco_params)
             corners, ids, rejected = detector.detectMarkers(cv_image)
@@ -63,40 +72,81 @@ class TargetDetector(Node):
                 self.is_target_visible = True
                 
             detected_msg.data = True
-            
-            # Disegna un quadrato verde attorno al marker per il debug visivo
             cv2.aruco.drawDetectedMarkers(cv_image, corners, ids)
             
-            # --- MATEMATICA: Da Pixel a Metri ---
+            # --- MATEMATICA: Da Pixel a Metri (Frame Telecamera) ---
             c = corners[0][0]
             center_x = float(c[:, 0].mean())
             img_center_x = 373.075
-            
-            # Larghezza in pixel
             pixel_width = float(abs(c[0][0] - c[1][0]))
             
-            # Calcolo Distanza (Z) e Spostamento Laterale (X) rispetto alla telecamera
             if pixel_width > 0:
                 distance_z = (self.marker_size_meters * self.focal_length) / pixel_width
                 offset_x = (center_x - img_center_x) * (distance_z / self.focal_length)
                 
-                # Creazione del messaggio Pose per Nav2
-                pose_msg = PoseStamped()
-                pose_msg.header.stamp = self.get_clock().now().to_msg()
+                # In coordinate base_link: x_bl è in avanti, y_bl è a sinistra
+                x_bl = distance_z
+                y_bl = -offset_x
                 
-                # TRUCCO MAGICO: Diciamo a Nav2 che queste coordinate sono relative al robot (base_link).
-                # Nav2 le trasformerà automaticamente nella mappa globale!
-                pose_msg.header.frame_id = 'base_link' 
+                # --- CALCOLO DELL'OFFSET DI SICUREZZA (In base_link) ---
+                total_distance = math.sqrt(x_bl**2 + y_bl**2)
                 
-                # In ROS, rispetto al robot, la X è dritta in avanti e la Y è a sinistra
-                pose_msg.pose.position.x = distance_z  # Vai dritto di tot metri
-                pose_msg.pose.position.y = -offset_x   # Spostati lateralmente
-                pose_msg.pose.position.z = 0.0
+                # Creiamo la posa locale che vogliamo far raggiungere al robot
+                pose_local = PoseStamped()
+                pose_local.header.stamp = self.get_clock().now().to_msg()
+                pose_local.header.frame_id = 'base_link'
                 
-                # Orientamento piatto
-                pose_msg.pose.orientation.w = 1.0
+                if total_distance > self.safe_distance_meters:
+                    # Calcoliamo il punto di sosta scalando il vettore verso il robot
+                    scale_factor = (total_distance - self.safe_distance_meters) / total_distance
+                    pose_local.pose.position.x = x_bl * scale_factor
+                    pose_local.pose.position.y = y_bl * scale_factor
+                else:
+                    # Se la persona è già a meno di 80cm, il goal coincide con la posizione del robot (Stop)
+                    pose_local.pose.position.x = 0.0
+                    pose_local.pose.position.y = 0.0
                 
-                self.pose_pub.publish(pose_msg)
+                pose_local.pose.position.z = 0.0
+                pose_local.pose.orientation.w = 1.0
+                
+                # --- TRASFORMAZIONE TF2: Da base_link a map ---
+                try:
+                    # Chiediamo a TF la trasformazione geometrica aggiornata alla mappa globale
+                    transform = self.tf_buffer.lookup_transform(
+                        'map', 
+                        'base_link', 
+                        rclpy.time.Time() # Prende l'ultima trasformazione disponibile
+                    )
+                    
+                    # Estraiamo i dati di traslazione e rotazione (quattrnione) della mappa
+                    tx = transform.transform.translation.x
+                    ty = transform.transform.translation.y
+                    
+                    qx = transform.transform.rotation.x
+                    qy = transform.transform.rotation.y
+                    qz = transform.transform.rotation.z
+                    qw = transform.transform.rotation.w
+                    
+                    # Calcoliamo l'angolo di imbardata (Yaw) del robot nella mappa dalle componenti del quaternione
+                    yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
+                    
+                    # Ruotiamo e trasliamo il punto locale per portarlo nelle coordinate assolute della mappa
+                    pose_global = PoseStamped()
+                    pose_global.header.stamp = pose_local.header.stamp
+                    pose_global.header.frame_id = 'map'
+                    
+                    pose_global.pose.position.x = tx + (pose_local.pose.position.x * math.cos(yaw) - pose_local.pose.position.y * math.sin(yaw))
+                    pose_global.pose.position.y = ty + (pose_local.pose.position.x * math.sin(yaw) + pose_local.pose.position.y * math.cos(yaw))
+                    pose_global.pose.position.z = 0.0
+                    
+                    # Allineiamo l'orientamento del goal verso la persona per mantenere il contatto visivo
+                    pose_global.pose.orientation.w = 1.0 
+                    
+                    # Pubblichiamo la posa globale sulla Blackboard tramite il topic dedicato
+                    self.pose_pub.publish(pose_global)
+                    
+                except TransformException as ex:
+                    self.get_logger().warning(f"Impossibile trasformare le coordinate in 'map': {ex}")
         else:
             if self.is_target_visible:
                 self.get_logger().warn("⚠️ Target Perso!")
@@ -105,8 +155,7 @@ class TargetDetector(Node):
 
         self.detected_pub.publish(detected_msg)
 
-        # --- DEBUG VISIVO ---
-        # Mostra una finestra sul tuo PC con quello che vede il robot
+        # Finestra di debug
         cv2.imshow("TurtleBot 4 Camera View", cv_image)
         cv2.waitKey(1)
 
