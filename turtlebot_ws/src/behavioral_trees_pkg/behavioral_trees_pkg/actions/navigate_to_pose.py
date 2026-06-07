@@ -75,10 +75,6 @@ class Nav2NavigateToPose(ActionClientInterface):
             key=BlackboardKeys.ROBOT_POSE.value,
             access=py_trees.common.Access.READ,
         )
-        self.blackboard.register_key(
-            key=BlackboardKeys.LAST_KNOWN_HEADING.value,
-            access=py_trees.common.Access.WRITE,
-        )
 
         self._current_goal_position  = None   # ultimo goal inviato a Nav2
         self._waiting_cancel_for_replan = False
@@ -103,9 +99,6 @@ class Nav2NavigateToPose(ActionClientInterface):
         if follow_goal is None:
             # Robot già dentro la distanza di following: fermo, aspetta
             return py_trees.common.Status.RUNNING
-
-        # — Salva heading del target per eventuale recovery —
-        self._save_last_heading(target_pose)
 
         # — Prima volta: invia subito —
         if not self._sending and self._goal_handle is None and not self._waiting_cancel_for_replan:
@@ -239,15 +232,6 @@ class Nav2NavigateToPose(ActionClientInterface):
             return self.blackboard.get(key)
         except KeyError:
             return None
-
-    def _save_last_heading(self, target_pose: PoseStamped):
-        try:
-            self.blackboard.set(
-                BlackboardKeys.LAST_KNOWN_HEADING.value,
-                target_pose.pose.orientation,
-            )
-        except Exception:
-            pass
 
     # ──────────────────────────────────────────────────────────────────────
     # terminate — pulizia extra rispetto alla classe base
