@@ -17,16 +17,22 @@ sudo ntpdate ntp.unisa.it
 # 2. Riavvio servizi TurtleBot
 echo "[2/6] Riavvio dei servizi TurtleBot4..."
 # pushd/popd servono per entrare nella cartella, eseguire lo script e tornare automaticamente dove eri prima
-pushd turtlebot4/scripts > /dev/null || { echo "❌ Cartella turtlebot4/scripts non trovata!"; exit 1; }
+pushd /home/angelo/Intelligent_Robot_Navigation/turtlebot4/scripts > /dev/null || { echo "❌ Cartella turtlebot4/scripts non trovata!"; exit 1; }
 bash turtlebot4_restart_services.bash 192.168.0.54
 popd > /dev/null
 
 # (Assicurati di aver fatto il source del tuo workspace ROS prima di lanciare questo script,
 # oppure aggiungi qui sotto il comando, es: source ~/tuo_workspace/install/setup.bash)
+# ---------------------------------------------------------
+# NUOVO PASSO: Caricamento del Workspace
+# ---------------------------------------------------------
+echo "Caricamento del workspace ROS 2..."
+source /home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/install/setup.bash
+# ---------------------------------------------------------
 
 # 3. Localizzazione
 echo "[3/6] Avvio della localizzazione..."
-ros2 launch turtlebot4_navigation localization.launch.py map:=diem_map.yaml &
+ros2 launch turtlebot4_navigation localization.launch.py map:=/home/angelo/Intelligent_Robot_Navigation/Intelligent_robot_navigation_project/turtlebot_ws/src/map/diem_map.yaml &
 sleep 3  # Attendiamo che i server TF si alzino
 
 # 4. Nav2

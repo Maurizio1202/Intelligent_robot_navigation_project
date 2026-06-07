@@ -1,37 +1,48 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import operator
 import py_trees
 from py_trees.composites import Sequence
 from py_trees.behaviours import CheckBlackboardVariableValue
 from py_trees.common import ComparisonExpression
-import operator
 
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
-# Importiamo la nuova azione vera!
 from behavioral_trees_pkg.actions.navigate_to_pose import Nav2NavigateToPose
+
 
 def build_tracking_tree() -> py_trees.behaviour.Behaviour:
     """
-    Sotto-albero per l'inseguimento del target.
+    Sotto-albero di inseguimento.
+
+    Struttura intenzionalmente minimale: una Sequence con una sola
+    condizione di guardia + l'azione di navigazione.
+
+    La gestione delle occlusioni NON è implementata qui:
+    se TARGET_DETECTED torna False, la Sequence fallisce immediatamente,
+    Nav2NavigateToPose.terminate() cancella il goal su Nav2 (robot fermo),
+    e il controllo torna al Main_Control_Loop che attiva l'esplorazione.
+
+    Il recovery con filtro di Kalman verrà aggiunto in seguito come
+    ulteriore ramo nel Main_Control_Loop, tra inseguimento ed esplorazione.
     """
-    tracking_root = Sequence(name="Inseguimento_Target", memory=False)
-    
-    # 1. Condizione: Il target è visibile?
-    check_target = CheckBlackboardVariableValue(
-        name="Target Visibile?",
+
+    tracking_root = Sequence(name="Inseguimento_Attivo", memory=False)
+
+    # Condizione: il target è visibile in questo tick?
+    # Se False → FAILURE immediato → terminate() su Nav2NavigateToPose → robot fermo
+    check_target_visible = CheckBlackboardVariableValue(
+        name="Target_Visibile?",
         check=ComparisonExpression(
             variable=BlackboardKeys.TARGET_DETECTED.value,
             value=True,
-            operator=operator.eq
-        )
+            operator=operator.eq,
+        ),
     )
-    
-    # 2. Azione: Invia il comando reale a Nav2
-    # Quando l'albero arriva qui, manda le coordinate al TurtleBot 4
-    real_track_action = Nav2NavigateToPose(name="Navigando_verso_Target")
-    
-    # Assembliamo
-    tracking_root.add_children([check_target, real_track_action])
-    
+
+    # Azione: segue il target con goal continuo e replan automatico
+    nav2_follow = Nav2NavigateToPose(name="Nav2_Follow_Target")
+
+    tracking_root.add_children([check_target_visible, nav2_follow])
+
     return tracking_root
