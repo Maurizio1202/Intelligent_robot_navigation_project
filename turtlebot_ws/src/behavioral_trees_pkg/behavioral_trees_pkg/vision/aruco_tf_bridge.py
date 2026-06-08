@@ -1,16 +1,17 @@
 import rclpy
 from rclpy.node import Node
-from sensor_msgs.msg import CompressedImage
+from sensor_msgs.msg import CompressedImage, CameraInfo
 from std_msgs.msg import Bool
 from geometry_msgs.msg import PoseStamped
 from cv_bridge import CvBridge
 import cv2
 import math
 
-# Import per la gestione delle trasformazioni di coordinate (TF2)
+# Import per la gestione delle trasformazioni (TF2)
 from tf2_ros import TransformException
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
+import tf2_geometry_msgs  # Cruciale: registra i tipi di TF2 per PoseStamped
 
 class TargetDetector(Node):
     def __init__(self):
@@ -18,10 +19,22 @@ class TargetDetector(Node):
         
         # --- PARAMETRI FISICI ---
         self.marker_size_meters = 0.15  
-        self.focal_length = 584.559       
-        self.safe_distance_meters = 0.8  # Distanza di sicurezza dalla persona per non bucare la costmap
+        self.safe_distance_meters = 0.8  # Distanza per non bucare la costmap
         
-        # Publisher compatibili con il Behavior Tree
+        # Parametri telecamera (verranno sovrascritti dinamicamente da CameraInfo)
+        self.fx = None
+        self.cx = None
+        self.camera_frame_id = 'oakd_rgb_camera_optical_frame'
+        
+        # Sottoscrizione Camera Info
+        self.info_sub = self.create_subscription(
+            CameraInfo,
+            '/oakd/rgb/preview/camera_info',
+            self.camera_info_callback,
+            10
+        )
+        
+        # Publisher
         self.detected_pub = self.create_publisher(Bool, '/target_detected_status', 10)
         self.pose_pub = self.create_publisher(PoseStamped, '/target_pose_global', 10)
         
@@ -37,7 +50,7 @@ class TargetDetector(Node):
         self.bridge = CvBridge()
         self.is_target_visible = False 
         
-        # Inizializzazione della libreria TF2 per convertire i frame da base_link a map
+        # Inizializzazione TF2
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
         
@@ -49,9 +62,19 @@ class TargetDetector(Node):
             self.aruco_dict = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
             self.aruco_params = cv2.aruco.DetectorParameters()
             
-        self.get_logger().info('Nodo Visione con supporto TF2 Globale avviato.')
+        self.get_logger().info('Nodo Visione avviato. In attesa di CameraInfo...')
+
+    def camera_info_callback(self, msg):
+        """Estrae dinamicamente la lunghezza focale e il centro dalla matrice intrinseca 'k'."""
+        self.fx = msg.k[0]
+        self.cx = msg.k[2]
+        self.camera_frame_id = msg.header.frame_id
 
     def image_callback(self, msg):
+        if self.fx is None:
+            # Aspettiamo che arrivi il primo pacchetto camera_info prima di fare matematica
+            return
+
         try:
             cv_image = self.bridge.compressed_imgmsg_to_cv2(msg, desired_encoding='bgr8')
         except Exception as e:
@@ -76,87 +99,67 @@ class TargetDetector(Node):
             
             # --- MATEMATICA: Da Pixel a Metri (Frame Telecamera) ---
             c = corners[0][0]
-            center_x = float(c[:, 0].mean())
-            img_center_x = 373.075
-            pixel_width = float(abs(c[0][0] - c[1][0]))
+            center_x_pixel = float(c[:, 0].mean())
+            
+            width_top    = abs(c[1][0] - c[0][0])
+            width_bottom = abs(c[2][0] - c[3][0])
+            pixel_width  = float((width_top + width_bottom) / 2.0)
             
             if pixel_width > 0:
-                distance_z = (self.marker_size_meters * self.focal_length) / pixel_width
-                offset_x = (center_x - img_center_x) * (distance_z / self.focal_length)
+                distance_z = (self.marker_size_meters * self.fx) / pixel_width
+                offset_x = (center_x_pixel - self.cx) * (distance_z / self.fx)
                 
-                # In coordinate base_link: x_bl è in avanti, y_bl è a sinistra
-                x_bl = distance_z
-                y_bl = -offset_x
+                # 1. Creiamo la posa nel Frame Ottico
+                pose_optical = PoseStamped()
+                # FIX CRITICO: Forziamo il timestamp a 0 per prendere l'ultima trasformazione valida,
+                # ignorando il ritardo di sincronizzazione tra telecamera e odometria.
+                pose_optical.header.stamp = rclpy.time.Time().to_msg()
+                pose_optical.header.frame_id = self.camera_frame_id
                 
-                # --- CALCOLO DELL'OFFSET DI SICUREZZA (In base_link) ---
-                total_distance = math.sqrt(x_bl**2 + y_bl**2)
+                pose_optical.pose.position.x = offset_x
+                pose_optical.pose.position.y = 0.0 
+                pose_optical.pose.position.z = distance_z
+                pose_optical.pose.orientation.w = 1.0
                 
-                # Creiamo la posa locale che vogliamo far raggiungere al robot
-                pose_local = PoseStamped()
-                pose_local.header.stamp = self.get_clock().now().to_msg()
-                pose_local.header.frame_id = 'base_link'
-                
-                if total_distance > self.safe_distance_meters:
-                    # Calcoliamo il punto di sosta scalando il vettore verso il robot
-                    scale_factor = (total_distance - self.safe_distance_meters) / total_distance
-                    pose_local.pose.position.x = x_bl * scale_factor
-                    pose_local.pose.position.y = y_bl * scale_factor
-                else:
-                    # Se la persona è già a meno di 80cm, il goal coincide con la posizione del robot (Stop)
-                    pose_local.pose.position.x = 0.0
-                    pose_local.pose.position.y = 0.0
-                
-                pose_local.pose.position.z = 0.0
-                pose_local.pose.orientation.w = 1.0
-                
-                # --- TRASFORMAZIONE TF2: Da base_link a map ---
                 try:
-                    # Chiediamo a TF la trasformazione geometrica aggiornata alla mappa globale
-                    transform = self.tf_buffer.lookup_transform(
-                        'map', 
-                        'base_link', 
-                        rclpy.time.Time() # Prende l'ultima trasformazione disponibile
+                    # 2. Lasciamo che TF2 trasformi usando i dati più recenti disponibili
+                    target_global = self.tf_buffer.transform(pose_optical, 'map')
+                    
+                    # 3. Calcoliamo la distanza di sicurezza
+                    transform_robot = self.tf_buffer.lookup_transform('map', 'base_link', rclpy.time.Time())
+                    rx = transform_robot.transform.translation.x
+                    ry = transform_robot.transform.translation.y
+                    
+                    tx = target_global.pose.position.x
+                    ty = target_global.pose.position.y
+                    
+                    # Angolo dal robot al target
+                    angle_to_target = math.atan2(ty - ry, tx - rx)
+                    
+                    safe_x = tx - (self.safe_distance_meters * math.cos(angle_to_target))
+                    safe_y = ty - (self.safe_distance_meters * math.sin(angle_to_target))
+                    
+                    target_global.pose.position.x = safe_x
+                    target_global.pose.position.y = safe_y
+                    target_global.pose.position.z = 0.0
+                    
+                    target_global.pose.orientation.x = 0.0
+                    target_global.pose.orientation.y = 0.0
+                    target_global.pose.orientation.z = math.sin(angle_to_target / 2.0)
+                    target_global.pose.orientation.w = math.cos(angle_to_target / 2.0)
+                    
+                    # Aggiorniamo il timestamp al "presente" per accontentare Nav2
+                    target_global.header.stamp = self.get_clock().now().to_msg()
+                    
+                    self.get_logger().info(
+                        f"Z_stimato={distance_z:.2f}m | "
+                        f"Goal Sicuro=({safe_x:.2f}, {safe_y:.2f})"
                     )
                     
-                    # Estraiamo i dati di traslazione e rotazione (quattrnione) della mappa
-                    tx = transform.transform.translation.x
-                    ty = transform.transform.translation.y
-                    
-                    qx = transform.transform.rotation.x
-                    qy = transform.transform.rotation.y
-                    qz = transform.transform.rotation.z
-                    qw = transform.transform.rotation.w
-                    
-                    # Calcoliamo l'angolo di imbardata (Yaw) del robot nella mappa dalle componenti del quaternione
-                    yaw = math.atan2(2.0 * (qw * qz + qx * qy), 1.0 - 2.0 * (qy * qy + qz * qz))
-                    
-                    # Ruotiamo e trasliamo il punto locale per portarlo nelle coordinate assolute della mappa
-                    pose_global = PoseStamped()
-                    pose_global.header.stamp = pose_local.header.stamp
-                    pose_global.header.frame_id = 'map'
-                    
-                    pose_global.pose.position.x = tx + (pose_local.pose.position.x * math.cos(yaw) - pose_local.pose.position.y * math.sin(yaw))
-                    pose_global.pose.position.y = ty + (pose_local.pose.position.x * math.sin(yaw) + pose_local.pose.position.y * math.cos(yaw))
-                    pose_global.pose.position.z = 0.0
-                    
-                    # --- FIX: CALCOLO DELL'ORIENTAMENTO CORRETTO (GUARDARE IL TARGET) ---
-                    # 1. Calcoliamo l'angolo relativo della persona rispetto al robot (in radianti)
-                    angle_to_target = math.atan2(pose_local.pose.position.y, pose_local.pose.position.x)
-                    
-                    # 2. L'orientamento finale assoluto sulla mappa è l'orientamento attuale del robot + l'angolo verso il target
-                    goal_yaw = yaw + angle_to_target
-                    
-                    # 3. Convertiamo il nuovo angolo (goal_yaw) in un quaternione valido per Nav2
-                    pose_global.pose.orientation.x = 0.0
-                    pose_global.pose.orientation.y = 0.0
-                    pose_global.pose.orientation.z = math.sin(goal_yaw / 2.0)
-                    pose_global.pose.orientation.w = math.cos(goal_yaw / 2.0)
-                    
-                    # Pubblichiamo la posa globale sulla Blackboard tramite il topic dedicato
-                    self.pose_pub.publish(pose_global)
+                    self.pose_pub.publish(target_global)
                     
                 except TransformException as ex:
-                    self.get_logger().warning(f"Impossibile trasformare le coordinate in 'map': {ex}")
+                    self.get_logger().warning(f"TF Error: {ex}")
         else:
             if self.is_target_visible:
                 self.get_logger().warn("⚠️ Target Perso!")
@@ -165,7 +168,6 @@ class TargetDetector(Node):
 
         self.detected_pub.publish(detected_msg)
 
-        # Finestra di debug
         cv2.imshow("TurtleBot 4 Camera View", cv_image)
         cv2.waitKey(1)
 

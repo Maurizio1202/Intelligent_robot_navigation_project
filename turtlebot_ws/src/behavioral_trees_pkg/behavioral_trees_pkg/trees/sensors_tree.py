@@ -7,6 +7,7 @@ import std_msgs.msg
 import geometry_msgs.msg
 import nav_msgs.msg
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
+import rclpy
 
 
 def build_sensors_tree() -> py_trees.behaviour.Behaviour:
@@ -50,7 +51,11 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
         name="Sync_Odometry",
         topic_name="/odom",
         topic_type=nav_msgs.msg.Odometry,
-        qos_profile=py_trees_ros.utilities.qos_profile_unlatched(),
+        qos_profile=rclpy.qos.QoSProfile(
+            reliability=rclpy.qos.ReliabilityPolicy.BEST_EFFORT,
+            history=rclpy.qos.HistoryPolicy.KEEP_LAST,
+            depth=1,
+        ),
         blackboard_variables={BlackboardKeys.ROBOT_POSE.value: None},
     )
 
