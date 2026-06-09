@@ -11,7 +11,7 @@ from behavioral_trees_pkg.actions.action_client_interface import ActionClientInt
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
 # ── Parametri di following ──────────────────────────────────────────────────
-FOLLOW_DISTANCE  = 1.0   # [m]  distanza di following: il goal è posto a questa
+FOLLOW_DISTANCE  = 0.5   # [m]  distanza di following: il goal è posto a questa
                          #       distanza dal target, nella direzione robot→target.
                          #       Il robot non si avvicina mai di più.
 
