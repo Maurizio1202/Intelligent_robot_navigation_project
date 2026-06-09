@@ -6,6 +6,9 @@ import py_trees
 from geometry_msgs.msg import PoseStamped
 from nav2_msgs.action import NavigateToPose
 from action_msgs.msg import GoalStatus
+import rclpy
+from tf2_ros.buffer import Buffer
+from tf2_ros.transform_listener import TransformListener
 
 from behavioral_trees_pkg.actions.action_client_interface import ActionClientInterface
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
@@ -52,6 +55,8 @@ class Nav2NavigateToPose(ActionClientInterface):
     def __init__(self, name: str = "Navigando_verso_Target"):
         super().__init__(name, NavigateToPose, "/navigate_to_pose")
 
+        self.tf_buffer = Buffer()
+
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(
             key=BlackboardKeys.TARGET_POSE.value,
@@ -69,6 +74,26 @@ class Nav2NavigateToPose(ActionClientInterface):
         # Filtro EMA — posizione filtrata del target in frame map
         self._filtered_tx = None
         self._filtered_ty = None
+
+    
+    def setup(self, **kwargs):
+        """
+        Inizializza i componenti ROS 2 legati al ciclo di vita del nodo
+        quando il Behavior Tree è pronto e ha agganciato il nodo reale.
+        """
+        # 1. Chiama il setup della classe base per agganciare la variabile self.node
+        super().setup(**kwargs)
+        
+        # 2. Recupera il nodo (può essere in self.node o passato nei kwargs)
+        node = kwargs.get('node') if kwargs.get('node') is not None else self.node
+        
+        if node is None:
+            self.logger.error(f"[{self.name}] Impossibile inizializzare TF2: nodo ROS 2 non disponibile!")
+            raise RuntimeError(f"[{self.name}] Nodo ROS 2 assente nel metodo setup().")
+            
+        # 3. Crea il TransformListener in totale sicurezza
+        self.tf_listener = TransformListener(self.tf_buffer, node)
+        self.logger.info(f"[{self.name}] TF2 Listener inizializzato con successo in fase di setup.")
 
     # ──────────────────────────────────────────────────────────────────────
     # update
@@ -125,20 +150,21 @@ class Nav2NavigateToPose(ActionClientInterface):
     # ──────────────────────────────────────────────────────────────────────
 
     def _compute_follow_goal(self, target_pose: PoseStamped, robot_odom) -> PoseStamped | None:
-        """
-        1. Applica filtro EMA alla posizione grezza del target per smorzare
-           il rumore laterale della stima ArUco.
-        2. Calcola il punto G sulla retta robot→target a FOLLOW_DISTANCE dal target.
-        3. Restituisce None se il robot è già abbastanza vicino.
-        """
         tx_raw = target_pose.pose.position.x
         ty_raw = target_pose.pose.position.y
-        rx     = robot_odom.pose.pose.position.x
-        ry     = robot_odom.pose.pose.position.y
+        
+        # --- FIX DEFINITIVO: Leggiamo rx, ry direttamente dal frame 'map' ---
+        try:
+            # Chiediamo al sistema TF dove si trova esattamente il centro del robot
+            t = self.tf_buffer.lookup_transform('map', 'base_link', rclpy.time.Time())
+            rx = t.transform.translation.x
+            ry = t.transform.translation.y
+        except Exception as e:
+            self.logger.debug(f"[{self.name}] Attesa allineamento TF map->base_link...")
+            return None
 
         # — Filtro EMA —
         if self._filtered_tx is None:
-            # Prima misura: inizializza direttamente senza filtrare
             self._filtered_tx = tx_raw
             self._filtered_ty = ty_raw
             self.logger.info(f"[{self.name}] EMA inizializzato: target_raw=({tx_raw:.2f},{ty_raw:.2f})")
@@ -153,12 +179,11 @@ class Nav2NavigateToPose(ActionClientInterface):
         dy   = ty - ry
         dist = math.sqrt(dx ** 2 + dy ** 2)
 
-        # — Debug: mostra raw vs filtrato e distanza —
+        # Ora la distanza sarà quella reale (es. 0.8m) e non 20 metri!
         self.logger.info(
             f"[{self.name}] "
-            f"target_raw=({tx_raw:.2f},{ty_raw:.2f}) "
-            f"target_ema=({tx:.2f},{ty:.2f}) "
-            f"robot=({rx:.2f},{ry:.2f}) "
+            f"target_map=({tx:.2f},{ty:.2f}) "
+            f"robot_map=({rx:.2f},{ry:.2f}) "
             f"dist={dist:.2f}m "
             f"yaw={math.degrees(math.atan2(dy, dx)):.1f}°"
         )
@@ -170,10 +195,6 @@ class Nav2NavigateToPose(ActionClientInterface):
         gx = rx + dx * ratio
         gy = ry + dy * ratio
         yaw = math.atan2(dy, dx)
-
-        self.logger.info(
-            f"[{self.name}] → goal=({gx:.2f},{gy:.2f}) yaw={math.degrees(yaw):.1f}°"
-        )
 
         goal = PoseStamped()
         goal.header.frame_id = "map"

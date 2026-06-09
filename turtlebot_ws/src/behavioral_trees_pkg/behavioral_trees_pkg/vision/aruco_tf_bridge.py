@@ -113,14 +113,23 @@ class TargetDetector(Node):
             pixel_width  = float((width_top + width_bottom) / 2.0)
 
             if pixel_width > 0:
-                # Distanza in profondità e offset laterale nel frame ottico
-                distance_z = (self.marker_size_meters * self.fx) / pixel_width
-                offset_x   = (center_x_pixel - self.cx) * (distance_z / self.fx)
+                # 1. Trova la vera larghezza dell'immagine che ti sta arrivando
+                img_w = cv_image.shape[1]
+                
+                # 2. Forza il centro ottico (cx) al vero centro dell'immagine
+                real_cx = img_w / 2.0
+                
+                # 3. Scala fx se la CameraInfo è sfasata rispetto all'immagine
+                scale_factor = img_w / (self.cx * 2.0) if self.cx and self.cx > 0 else 1.0
+                real_fx = self.fx * scale_factor
+
+                # 4. Calcola con i valori corretti
+                distance_z = (self.marker_size_meters * real_fx) / pixel_width
+                offset_x   = (center_x_pixel - real_cx) * (distance_z / real_fx)
 
                 # — Posa nel frame ottico della camera —
-                # Nel frame ottico: Z = avanti, X = destra, Y = basso
                 pose_optical = PoseStamped()
-                pose_optical.header.stamp    = rclpy.time.Time().to_msg()  # ultima TF disponibile
+                pose_optical.header.stamp    = msg.header.stamp  # DEVE essere msg.header.stamp
                 pose_optical.header.frame_id = self.camera_frame_id
                 pose_optical.pose.position.x = offset_x
                 pose_optical.pose.position.y = 0.0
@@ -128,26 +137,32 @@ class TargetDetector(Node):
                 pose_optical.pose.orientation.w = 1.0
 
                 try:
-                    # — TF2 trasforma direttamente in frame 'map' —
-                    # Pubblichiamo la posizione REALE del target sulla mappa.
-                    # Nessun offset di sicurezza qui: è responsabilità di Nav2NavigateToPose
-                    # nel BT calcolare il punto di following a FOLLOW_DISTANCE dal target.
+                    # Trasformazione in map
                     target_global = self.tf_buffer.transform(pose_optical, 'map')
-
-                    self.get_logger().info(
-                        f"optical: x={offset_x:.2f} z={distance_z:.2f} | "
-                        f"map: ({target_global.pose.position.x:.2f}, {target_global.pose.position.y:.2f})"
-                    )
-
-                    target_global.pose.position.z = 0.0   # forziamo piano 2D
+                    
+                    # ==============================================================
+                    # CALCOLO E STAMPA DELLA DISTANZA REALE
+                    # ==============================================================
+                    # 1. Trova le coordinate del robot (base_link) rispetto a map
+                    t_robot = self.tf_buffer.lookup_transform('map', 'base_link', rclpy.time.Time())
+                    rx = t_robot.transform.translation.x
+                    ry = t_robot.transform.translation.y
+                    
+                    # 2. Estrai le coordinate del target
+                    tx = target_global.pose.position.x
+                    ty = target_global.pose.position.y
+                    
+                    # 3. Calcola la distanza euclidea 2D
+                    distanza = math.sqrt((tx - rx)**2 + (ty - ry)**2)
+                    
+                    # 4. Stampa a schermo
+                    self.get_logger().info(f"📏 Distanza Robot -> Target: {distanza:.2f} metri")
+                    # ==============================================================
+                    
+                    # Usa il timestamp attuale SOLO per la pubblicazione finale
+                    target_global.pose.position.z = 0.0
                     target_global.header.stamp = self.get_clock().now().to_msg()
-
-                    self.get_logger().info(
-                        f"Z_stimato={distance_z:.2f}m | "
-                        f"Target_map=({target_global.pose.position.x:.2f}, "
-                        f"{target_global.pose.position.y:.2f})"
-                    )
-
+                    
                     self.pose_pub.publish(target_global)
 
                 except TransformException as ex:
