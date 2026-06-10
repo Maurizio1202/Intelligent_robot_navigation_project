@@ -54,6 +54,8 @@ class TargetDetector(Node):
         self.bridge = CvBridge()
         self.is_target_visible = False
 
+        self.target_lost_tolerance = 1.0
+        self.last_seen_time = self.get_clock().now()
         # TF2
         self.tf_buffer   = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
@@ -94,8 +96,12 @@ class TargetDetector(Node):
             )
 
         detected_msg = Bool()
+        current_time = self.get_clock().now()
 
         if ids is not None and len(ids) > 0:
+            # 1. Aggiorniamo il timer dell'ultimo avvistamento
+            self.last_seen_time = current_time
+            
             if not self.is_target_visible:
                 self.get_logger().info("🎯 Target Rilevato!")
                 self.is_target_visible = True
@@ -168,10 +174,15 @@ class TargetDetector(Node):
                 except TransformException as ex:
                     self.get_logger().warning(f"TF Error: {ex}")
         else:
-            if self.is_target_visible:
-                self.get_logger().warn("⚠️ Target Perso!")
-                self.is_target_visible = False
-            detected_msg.data = False
+            time_since_last = (current_time - self.last_seen_time).nanoseconds / 1e9
+
+            if time_since_last <= self.target_lost_tolerance:
+                detected_msg.data = True
+            else:
+                if self.is_target_visible:
+                    self.get_logger().warn(f"⚠️ Target Perso! (Superata tolleranza di {self.target_lost_tolerance}s)")
+                    self.is_target_visible = False
+                detected_msg.data = False
 
         self.detected_pub.publish(detected_msg)
 
