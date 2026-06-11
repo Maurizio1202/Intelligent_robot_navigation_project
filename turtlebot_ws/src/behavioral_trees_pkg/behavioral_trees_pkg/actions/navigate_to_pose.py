@@ -82,8 +82,10 @@ class Nav2NavigateToPose(ActionClientInterface):
                 return py_trees.common.Status.RUNNING
 
             follow_goal = self._compute_follow_goal(target_pose, robot_odom)
+            
+            # Il blocco sottostante ora scatterà solo se fallisce la TF, 
+            # dato che il goal viene sempre generato (traslazione o rotazione)
             if follow_goal is None:
-                self.logger.info(f"[{self.name}] Robot già dentro FOLLOW_DISTANCE={FOLLOW_DISTANCE}m → fermo")
                 return py_trees.common.Status.RUNNING
 
             # — Prima volta: invia subito —
@@ -122,23 +124,26 @@ class Nav2NavigateToPose(ActionClientInterface):
         dx   = tx - rx
         dy   = ty - ry
         dist = math.sqrt(dx ** 2 + dy ** 2)
+        yaw  = math.atan2(dy, dx)
 
-        # Ora la distanza sarà quella reale (es. 0.8m) e non 20 metri!
         self.logger.info(
             f"[{self.name}] "
             f"target_map=({tx:.2f},{ty:.2f}) "
             f"robot_map=({rx:.2f},{ry:.2f}) "
             f"dist={dist:.2f}m "
-            f"yaw={math.degrees(math.atan2(dy, dx)):.1f}°"
+            f"yaw={math.degrees(yaw):.1f}°"
         )
 
+        # Se il target è entro la FOLLOW_DISTANCE, il robot imposta le proprie 
+        # coordinate attuali come goal spaziale, ma usa l'orientamento verso il target.
         if dist <= FOLLOW_DISTANCE:
-            return None
-
-        ratio = (dist - FOLLOW_DISTANCE) / dist
-        gx = rx + dx * ratio
-        gy = ry + dy * ratio
-        yaw = math.atan2(dy, dx)
+            gx = rx
+            gy = ry
+            self.logger.info(f"[{self.name}] Distanza < {FOLLOW_DISTANCE}m. Imposto goal per ROTAZIONE SUL POSTO.")
+        else:
+            ratio = (dist - FOLLOW_DISTANCE) / dist
+            gx = rx + dx * ratio
+            gy = ry + dy * ratio
 
         goal = PoseStamped()
         goal.header.frame_id = "map"
