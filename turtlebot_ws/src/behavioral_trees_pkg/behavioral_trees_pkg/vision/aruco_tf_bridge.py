@@ -18,7 +18,7 @@ class TargetDetector(Node):
         super().__init__('target_detector')
 
         # --- PARAMETRI FISICI ---
-        self.marker_size_meters = 0.15
+        self.marker_size_meters = 0.18 # Dimensione reale del marker ArUco (in metri)
 
         # Parametri telecamera — sovrascritti dinamicamente da CameraInfo
         self.fx = None

@@ -5,17 +5,11 @@ import py_trees
 from rclpy.action import ActionClient
 from action_msgs.msg import GoalStatus
 
-
 class ActionClientInterface(py_trees.behaviour.Behaviour):
     """
     Classe base per gestire client di azioni ROS 2 all'interno di un BT.
-
-    Gestione del ciclo di vita del goal:
-      - _send_goal()      → da implementare nelle classi figlie
-      - cancel_goal()     → cancella il goal in corso su Nav2
-      - terminate()       → chiamato dal BT quando il nodo viene interrotto
-                            (es. il Selector passa a un ramo di recovery):
-                            cancella automaticamente il goal attivo.
+    Gestisce il ciclo di vita asincrono. Le classi figlie devono solo 
+    implementare `_generate_goal_msg()`.
     """
 
     def __init__(self, name: str, action_type, action_name: str):
@@ -28,14 +22,9 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         self._goal_future    = None
         self._result_future  = None
         self._cancel_future  = None
-        self._sending        = False   # guard: evita goal multipli in volo
-
-    # ------------------------------------------------------------------
-    # Ciclo di vita py_trees
-    # ------------------------------------------------------------------
+        self._sending        = False
 
     def setup(self, **kwargs):
-        """Crea il client dell'azione; chiamato una volta all'avvio."""
         self.node = kwargs.get("node")
         if self.node is None:
             raise RuntimeError(f"[{self.name}] Nessun nodo ROS passato a setup()!")
@@ -44,56 +33,67 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         return True
 
     def update(self) -> py_trees.common.Status:
-        """Logica core; richiamata a ogni tick del BT."""
-
-        # — Goal non ancora inviato —
+        # — Fase 1: Generazione e Invio Goal —
         if not self._sending and self._goal_handle is None:
-            self._send_goal()
-            self._sending = True
+            goal_msg = self._generate_goal_msg()
+            
+            # Se la classe figlia restituisce None, significa che non ci sono ancora 
+            # le condizioni per partire (es. attesa TF o Blackboard).
+            if goal_msg is None:
+                return py_trees.common.Status.RUNNING
+                
+            self._dispatch_goal(goal_msg)
             return py_trees.common.Status.RUNNING
 
-        # — Goal inviato, in attesa che Nav2 lo accetti —
+        # — Fase 2: Attesa accettazione Nav2 —
         if self._goal_handle is None:
             return py_trees.common.Status.RUNNING
 
-        # — Goal accettato, in attesa del risultato —
-        if self._result_future is None:
+        # — Fase 3: Attesa risultato —
+        if self._result_future is None or not self._result_future.done():
             return py_trees.common.Status.RUNNING
 
-        if not self._result_future.done():
-            return py_trees.common.Status.RUNNING
-
-        # — Risultato disponibile —
-        result   = self._result_future.result()
-        status   = result.status if result else GoalStatus.STATUS_UNKNOWN
+        # — Fase 4: Risultato disponibile —
+        result = self._result_future.result()
+        status = result.status if result else GoalStatus.STATUS_UNKNOWN
+        self.logger.info(f"[{self.name}] 🏁 Goal completato, status={status}")
         self._reset_state()
         return self._interpret_result(status)
 
     def terminate(self, new_status: py_trees.common.Status):
-        """
-        Chiamato dal BT quando il nodo viene interrotto (INVALID o FAILURE).
-        Cancella il goal attivo su Nav2 per non lasciare il robot in moto.
-        """
-        if self._goal_handle is not None:
+        if self._goal_handle is not None and new_status != py_trees.common.Status.RUNNING:
             self.logger.info(f"[{self.name}] Interrupt → cancello goal su Nav2")
             self.cancel_goal()
-
-    # ------------------------------------------------------------------
-    # Helpers
-    # ------------------------------------------------------------------
+        super().terminate(new_status)
 
     def cancel_goal(self):
-        """Cancella il goal attivo; non bloccante."""
         if self._goal_handle is not None:
             self._cancel_future = self._goal_handle.cancel_goal_async()
             self._cancel_future.add_done_callback(self._cancel_done_callback)
 
+    def _dispatch_goal(self, goal_msg):
+        """Invia materialmente il goal gestendo le callback interne."""
+        self._sending = True
+        self._goal_future = self._action_client.send_goal_async(goal_msg)
+        self._goal_future.add_done_callback(self._goal_response_callback)
+
+    def _goal_response_callback(self, future):
+        self._goal_handle = future.result()
+        self._sending = False
+
+        if not self._goal_handle.accepted:
+            self.logger.error(f"[{self.name}] ❌ Nav2 ha rifiutato il goal")
+            self._reset_state()
+            return
+
+        self.logger.info(f"[{self.name}] ✅ Nav2 ha accettato il goal")
+        self._result_future = self._goal_handle.get_result_async()
+
     def _cancel_done_callback(self, future):
-        self.logger.info(f"[{self.name}] Cancellazione goal confermata da Nav2")
+        self.logger.info(f"[{self.name}] Cancellazione confermata")
         self._reset_state()
 
     def _reset_state(self):
-        """Riporta l'interfaccia allo stato iniziale; pronta per il prossimo goal."""
         self._goal_handle   = None
         self._goal_future   = None
         self._result_future = None
@@ -101,17 +101,13 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         self._sending       = False
 
     def _interpret_result(self, status: int) -> py_trees.common.Status:
-        """
-        Mappa lo stato ROS Action → stato py_trees.
-        Sovrascrivibile nelle classi figlie per logiche custom.
-        """
         if status == GoalStatus.STATUS_SUCCEEDED:
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.FAILURE
 
-    # ------------------------------------------------------------------
-    # Astratto: da implementare nelle classi figlie
-    # ------------------------------------------------------------------
-
-    def _send_goal(self):
-        raise NotImplementedError(f"[{self.name}] Implementa _send_goal()!")
+    def _generate_goal_msg(self):
+        """
+        ASTRATTO: Le classi figlie devono implementare questa logica.
+        Deve ritornare un oggetto Action.Goal oppure None.
+        """
+        raise NotImplementedError(f"[{self.name}] Implementa _generate_goal_msg()!")

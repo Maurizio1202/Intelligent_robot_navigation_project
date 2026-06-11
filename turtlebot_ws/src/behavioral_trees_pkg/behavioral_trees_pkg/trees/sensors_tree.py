@@ -43,7 +43,7 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
         blackboard_variables={BlackboardKeys.TARGET_POSE.value: None},
     )
 
-    # 3. Odometry del robot → usata da Nav2NavigateToPose per il calcolo
+    # 3. Odometry del robot → usata da Nav2Follow per il calcolo
     #    del goal con offset (punto a FOLLOW_DISTANCE dal target).
     #    TurtleBot4: il topic è /odom (frame 'odom'); se usi robot_localization
     #    con fusione IMU+odom il topic corretto è /odometry/filtered.

@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+import math
+import rclpy
+import py_trees
+from geometry_msgs.msg import PoseStamped, Quaternion
+from nav2_msgs.action import NavigateToPose
+from tf2_ros.buffer import Buffer
+from tf2_ros.transform_listener import TransformListener
+
+from behavioral_trees_pkg.actions.action_client_interface import ActionClientInterface
+from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
+
+FOLLOW_DISTANCE = 0.5  # [m]
+
+def _yaw_to_quaternion(yaw: float) -> Quaternion:
+    q = Quaternion()
+    q.z = math.sin(yaw / 2.0)
+    q.w = math.cos(yaw / 2.0)
+    return q
+
+class Nav2Follow(ActionClientInterface):
+    """
+    Azione di following: calcola dinamicamente il goal basandosi sulla TF map->base_link
+    e sulle coordinate del target lette dalla Blackboard.
+    """
+    def __init__(self, name="Naviga_Following"):
+        super().__init__(name, NavigateToPose, "/navigate_to_pose")
+
+        self.tf_buffer = Buffer()
+        self.tf_listener = None
+
+        self.blackboard = py_trees.blackboard.Client(name=self.name)
+        self.blackboard.register_key(key=BlackboardKeys.TARGET_POSE.value, access=py_trees.common.Access.READ)
+
+    def setup(self, **kwargs):
+        super().setup(**kwargs)
+        self.tf_listener = TransformListener(self.tf_buffer, self.node)
+        self.logger.info(f"[{self.name}] TF2 Listener inizializzato.")
+        return True
+
+    def _generate_goal_msg(self):
+        try:
+            target_pose = self.blackboard.get(BlackboardKeys.TARGET_POSE.value)
+        except KeyError:
+            target_pose = None
+
+        if target_pose is None:
+            self.logger.warning(f"[{self.name}] Target assente dalla BB.")
+            return None
+
+        tx = target_pose.pose.position.x
+        ty = target_pose.pose.position.y
+
+        # Recupero posa robot da TF
+        try:
+            t = self.tf_buffer.lookup_transform('map', 'base_link', rclpy.time.Time())
+            rx = t.transform.translation.x
+            ry = t.transform.translation.y
+        except Exception:
+            self.logger.debug(f"[{self.name}] Attesa allineamento TF map->base_link...")
+            return None
+
+        # Calcolo cinematica
+        dx = tx - rx
+        dy = ty - ry
+        dist = math.sqrt(dx ** 2 + dy ** 2)
+        yaw = math.atan2(dy, dx)
+
+        if dist <= FOLLOW_DISTANCE:
+            gx, gy = rx, ry
+            self.logger.info(f"[{self.name}] Distanza limite. Rotazione sul posto.")
+        else:
+            ratio = (dist - FOLLOW_DISTANCE) / dist
+            gx = rx + dx * ratio
+            gy = ry + dy * ratio
+
+        # Pacchettizzazione Goal
+        goal_msg = NavigateToPose.Goal()
+        goal_msg.pose.header.frame_id = "map"
+        if self.node is not None:
+            goal_msg.pose.header.stamp = self.node.get_clock().now().to_msg()
+            
+        goal_msg.pose.pose.position.x = gx
+        goal_msg.pose.pose.position.y = gy
+        goal_msg.pose.pose.position.z = 0.0
+        goal_msg.pose.pose.orientation = _yaw_to_quaternion(yaw)
+
+        self.logger.info(f"[{self.name}] Generato Goal Following -> X={gx:.2f}, Y={gy:.2f}")
+        return goal_msg
