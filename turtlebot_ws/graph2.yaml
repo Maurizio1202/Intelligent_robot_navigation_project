@@ -1,5 +1,6 @@
   n27:
-    predecessors: []
+    predecessors:
+    - n57
     successors:
     - n28
     x: 18.971477508544922
@@ -210,6 +211,7 @@
   n57:
     predecessors:
     - n56
-    successors: []
+    successors:
+    - n27
     x: 57.375240325927734
     y: -1.2200483083724976

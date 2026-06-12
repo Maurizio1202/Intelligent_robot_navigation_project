@@ -26,11 +26,11 @@ def publish_graph_state(node, marker_pub, global_graph, visited, current_id):
     now = node.get_clock().now().to_msg()
     
     for node_id, data in global_graph.items():
-        color = ColorRGBA(r=0.0, g=0.5, b=1.0, a=1.0) # Azzurro (Non visitato)
+        color = ColorRGBA(r=0.0, g=0.5, b=1.0, a=1.0) # Azzurro default
         if node_id == current_id:
-            color = ColorRGBA(r=1.0, g=0.0, b=0.0, a=1.0) # Rosso (Corrente)
+            color = ColorRGBA(r=1.0, g=0.0, b=0.0, a=1.0) # Rosso brillante
         elif node_id in visited:
-            color = ColorRGBA(r=0.0, g=1.0, b=0.0, a=0.5) # Verde (Visitato)
+            color = ColorRGBA(r=0.0, g=1.0, b=0.0, a=0.5) # Verde semitrasparente
             
         sphere = Marker()
         sphere.header.frame_id = "map"
@@ -81,7 +81,7 @@ def publish_graph_state(node, marker_pub, global_graph, visited, current_id):
             if node_id in visited and succ in visited:
                 arrow.color = ColorRGBA(r=0.5, g=0.5, b=0.5, a=0.5)
             else:
-                arrow.color = ColorRGBA(r=1.0, g=1.0, b=0.0, a=0.8)
+                arrow.color = ColorRGBA(r=1.0, g=1.0, b=0.0, a=0.8) # Gialle
 
             p_start = Point()
             p_start.x, p_start.y, p_start.z = data['x'], data['y'], 0.1
@@ -134,13 +134,13 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
                 g1 = yaml.safe_load(f1).get('graph', {})
                 g2 = yaml.safe_load(f2).get('graph', {})
                 
-                global_graph = {**g1, **g2} # Unione per la grafica e lookups globali
+                global_graph = {**g1, **g2} 
                 
                 self.blackboard.set("g1_data", g1)
                 self.blackboard.set("g2_data", g2)
                 self.blackboard.set("global_graph", global_graph)
                 
-                self.blackboard.set("active_graph", 1) # Inizia sempre dal Grafo 1
+                self.blackboard.set("active_graph", 1) 
                 self.blackboard.set("visited_nodes", set())
                 self.blackboard.set("queued_path", [])
         except Exception as e:
@@ -150,7 +150,6 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         rx = robot_pose.pose.pose.position.x
         ry = robot_pose.pose.pose.position.y
         
-        # Cerca l'entry point SOLO nel Grafo 1
         closest_node_id = None
         min_dist = float('inf')
 
@@ -170,7 +169,7 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         publish_graph_state(self.node, getattr(self, 'marker_pub', None), global_graph, set(), closest_node_id)
         
         self._initialized = True
-        self.logger.info(f"Avvio! Entry point Grafo 1 trovato: {closest_node_id} (Distanza: {min_dist:.2f}m)")
+        self.logger.info(f"Avvio! Entry point Grafo 1 trovato dinamicamente: {closest_node_id} (Distanza: {min_dist:.2f}m)")
         return py_trees.common.Status.SUCCESS
 
     def _set_target_pose(self, x, y, yaw):
@@ -212,38 +211,43 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
         visited = self.blackboard.get("visited_nodes")
         current_id = self.blackboard.get("current_graph_node_id")
         
-        queued_path = self.blackboard.get("queued_path") if self.blackboard.exists("queued_path") else []
+        if self.blackboard.exists("queued_path"):
+            queued_path = self.blackboard.get("queued_path")
+        else:
+            queued_path = []
 
-        # Segna visitato (appartiene al grafo attivo)
         visited.add(current_id)
         self.blackboard.set("visited_nodes", visited)
         
         publish_graph_state(self.node, getattr(self, 'marker_pub', None), global_graph, visited, current_id)
 
-        # TRANSIZIONE TRA GRAFI
+        # TRANSIZIONE DINAMICA TRA GRAFI
         if len(visited) >= len(current_graph):
             if active_graph_idx == 1:
-                self.logger.info("🟢 Grafo 1 Completato! Transizione verso Grafo 2 (n27)")
+                self.logger.info("🟢 Grafo 1 Completato! Ricerca punto di aggancio nel Grafo 2...")
                 self.blackboard.set("active_graph", 2)
                 self.blackboard.set("visited_nodes", set())
+                self.blackboard.set("queued_path", [])
                 
-                # Regola: deve passare per n1 prima di andare a n27
-                if current_id != "n1":
-                    self.blackboard.set("queued_path", ["n27"])
-                    self._update_and_set_target(current_id, "n1", global_graph)
-                else:
-                    self.blackboard.set("queued_path", [])
-                    self._update_and_set_target(current_id, "n27", global_graph)
+                g2_data = self.blackboard.get("g2_data")
+                next_id = self._get_closest_node_in_graph(current_id, g2_data, global_graph)
+                
+                self._update_and_set_target(current_id, next_id, global_graph)
                 return py_trees.common.Status.SUCCESS
+                
             else:
-                self.logger.info("🟢 Grafo 2 Completato! Ritorno al Grafo 1 (n1)")
+                self.logger.info("🟢 Grafo 2 Completato! Ricerca punto di aggancio per tornare al Grafo 1...")
                 self.blackboard.set("active_graph", 1)
                 self.blackboard.set("visited_nodes", set())
                 self.blackboard.set("queued_path", [])
-                self._update_and_set_target(current_id, "n1", global_graph)
+                
+                g1_data = self.blackboard.get("g1_data")
+                next_id = self._get_closest_node_in_graph(current_id, g1_data, global_graph)
+                
+                self._update_and_set_target(current_id, next_id, global_graph)
                 return py_trees.common.Status.SUCCESS
 
-        # Percorsi forzati (Coda)
+        # Percorsi forzati (Coda BFS)
         if queued_path:
             next_id = queued_path.pop(0)
             self.blackboard.set("queued_path", queued_path)
@@ -259,8 +263,8 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
             self._update_and_set_target(current_id, next_id, global_graph)
             return py_trees.common.Status.SUCCESS
         
-        # Dead End (non dovrebbe accadere nei tuoi grafi, ma copre gli imprevisti)
-        self.logger.info(f"Vicolo cieco in {current_id}. Ricalcolo BFS...")
+        # Vicolo Cieco (BFS Recovery)
+        self.logger.info(f"Vicolo cieco in {current_id}. Ricalcolo BFS per trovare un nodo non visitato...")
         path_to_unvisited = self._bfs_find_nearest_unvisited(current_id, current_graph, visited)
         
         if path_to_unvisited:
@@ -270,6 +274,22 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
             return py_trees.common.Status.SUCCESS
         
         return py_trees.common.Status.FAILURE
+
+    def _get_closest_node_in_graph(self, current_id, target_graph, global_graph):
+        """Trova il nodo nel target_graph più vicino alle coordinate del nodo corrente."""
+        curr_x = global_graph[current_id]['x']
+        curr_y = global_graph[current_id]['y']
+        
+        closest_id = None
+        min_dist = float('inf')
+
+        for node_id, coords in target_graph.items():
+            dist = math.hypot(coords['x'] - curr_x, coords['y'] - curr_y)
+            if dist < min_dist:
+                min_dist = dist
+                closest_id = node_id
+                
+        return closest_id
 
     def _update_and_set_target(self, current_id, next_id, global_graph):
         self.blackboard.set("current_graph_node_id", next_id)
