@@ -44,7 +44,7 @@ def create_root() -> py_trees.behaviour.Behaviour:
         │       condizione: TARGET_DETECTED == True
         │       └── Inseguimento_Attivo [Sequence]
         │               ├── Target_Visibile?         (ridondante ma esplicito)
-        │               └── Nav2Follow          (goal con offset + replan)
+        │               └── Nav2NavigateToPose        (goal con offset + replan)
         │
         └── Guardiano_Esplorazione  [EternalGuard]   BASSA priorità
                 condizione: TARGET_DETECTED != True
@@ -146,3 +146,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    

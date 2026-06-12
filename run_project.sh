@@ -18,7 +18,7 @@ sudo ntpdate ntp.unisa.it
 echo "[2/6] Riavvio dei servizi TurtleBot4..."
 # pushd/popd servono per entrare nella cartella, eseguire lo script e tornare automaticamente dove eri prima
 pushd /home/angelo/Intelligent_Robot_Navigation/turtlebot4/scripts > /dev/null || { echo "❌ Cartella turtlebot4/scripts non trovata!"; exit 1; }
-bash turtlebot4_restart_services.bash 192.168.0.54
+bash turtlebot4_restart_services.bash 192.168.0.53
 popd > /dev/null
 
 # (Assicurati di aver fatto il source del tuo workspace ROS prima di lanciare questo script,

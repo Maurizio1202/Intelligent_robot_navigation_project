@@ -9,7 +9,7 @@ sudo ntpdate ntp.unisa.it
 
 # Restart dei servizi
 cd turtlebot4/scripts
-bash turtlebot4_restart_services.bash 192.168.0.54
+bash turtlebot4_restart_services.bash 192.168.0.53
 
 Tempo di caricamento totale intorno alle 2 ore e mezza
 
