@@ -135,7 +135,7 @@ class TargetDetector(Node):
 
                 # — Posa nel frame ottico della camera —
                 pose_optical = PoseStamped()
-                pose_optical.header.stamp    = msg.header.stamp  # DEVE essere msg.header.stamp
+                pose_optical.header.stamp = rclpy.time.Time().to_msg()
                 pose_optical.header.frame_id = self.camera_frame_id
                 pose_optical.pose.position.x = offset_x
                 pose_optical.pose.position.y = 0.0

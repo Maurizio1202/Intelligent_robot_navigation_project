@@ -12,11 +12,11 @@ import rclpy
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 
 # Crea una QoS esplicita
-standard_qos = QoSProfile(
-    reliability=ReliabilityPolicy.RELIABLE,
-    history=HistoryPolicy.KEEP_LAST,
-    depth=10
-)
+# standard_qos = QoSProfile(
+#     reliability=ReliabilityPolicy.RELIABLE,
+#     history=HistoryPolicy.KEEP_LAST,
+#     depth=10
+# )
 
 def build_sensors_tree() -> py_trees.behaviour.Behaviour:
     """
@@ -38,9 +38,9 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
         name="Sync_Stato_Visione",
         topic_name="/target_detected_status",
         topic_type=std_msgs.msg.Bool,
-        qos_profile=standard_qos,
+        qos_profile=py_trees_ros.utilities.qos_profile_unlatched(),
         blackboard_variables={BlackboardKeys.TARGET_DETECTED.value: "data"},
-        clearing_policy=py_trees.common.ClearingPolicy.NEVER,  # Mantieni lo stato precedente se il topic smette di pubblicare
+        clearing_policy=py_trees.common.ClearingPolicy.NEVER, # Mantiene l'ultimo valore registrato
     )
 
     # 2. Posa globale del target (X, Y in frame 'map')
@@ -50,6 +50,7 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
         topic_type=geometry_msgs.msg.PoseStamped,
         qos_profile=py_trees_ros.utilities.qos_profile_unlatched(),
         blackboard_variables={BlackboardKeys.TARGET_POSE.value: None},
+        clearing_policy=py_trees.common.ClearingPolicy.NEVER, # Mantiene l'ultimo valore registrato
     )
 
     # 3. Odometry del robot → usata da Nav2Follow per il calcolo
@@ -66,6 +67,7 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
             depth=1,
         ),
         blackboard_variables={BlackboardKeys.ROBOT_POSE.value: None},
+        clearing_policy=py_trees.common.ClearingPolicy.NEVER, # Mantiene l'ultimo valore registrato
     )
 
     sensors_root.add_children([vision_status_sync, vision_pose_sync, odom_sync])
