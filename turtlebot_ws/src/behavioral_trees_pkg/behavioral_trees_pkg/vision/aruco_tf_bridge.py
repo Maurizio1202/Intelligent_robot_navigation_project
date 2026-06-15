@@ -54,7 +54,7 @@ class TargetDetector(Node):
         self.bridge = CvBridge()
         self.is_target_visible = False
 
-        self.target_lost_tolerance = 1.0
+        self.target_lost_tolerance = 3.0
         self.last_seen_time = self.get_clock().now()
         # TF2
         self.tf_buffer   = Buffer()
