@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import rclpy
+from rclpy.executors import MultiThreadedExecutor
 import py_trees
 import py_trees_ros.trees
 from py_trees.decorators import EternalGuard
@@ -16,6 +17,7 @@ from behavioral_trees_pkg.trees.tracking_tree import build_tracking_tree
 
 def target_is_detected(blackboard: py_trees.blackboard.Blackboard) -> bool:
     """Lascia passare il tick solo se il target è visibile."""
+    print(f"DEBUG: target_is_detected → {blackboard.get(BlackboardKeys.TARGET_DETECTED.value)}")
     return blackboard.get(BlackboardKeys.TARGET_DETECTED.value) is True
 
 
@@ -112,6 +114,7 @@ def create_root() -> py_trees.behaviour.Behaviour:
     )
 
     main_control_loop.add_children([guarded_tracking, guarded_exploration])
+    # main_control_loop.add_children([guarded_tracking])
     root.add_children([sensors_branch, main_control_loop])
 
     return root
@@ -123,7 +126,7 @@ def main():
     rclpy.init()
 
     root = create_root()
-    tree = py_trees_ros.trees.BehaviourTree(root=root, unicode_tree_debug=False)
+    tree = py_trees_ros.trees.BehaviourTree(root=root, unicode_tree_debug=True)
 
     try:
         tree.setup(timeout=15.0)
@@ -136,6 +139,10 @@ def main():
 
         tree.tick_tock(period_ms=200.0)   # 5 Hz: più reattivo ai cambi di stato
         rclpy.spin(tree.node)
+
+        # executor = MultiThreadedExecutor()
+        # executor.add_node(tree.node)
+        # executor.spin()
 
     except KeyboardInterrupt:
         print("\nArresto richiesto dall'utente.")
