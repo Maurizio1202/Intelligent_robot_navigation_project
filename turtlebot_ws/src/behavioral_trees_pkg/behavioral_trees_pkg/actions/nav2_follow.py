@@ -12,7 +12,8 @@ from tf2_ros.transform_listener import TransformListener
 from behavioral_trees_pkg.actions.action_client_interface import ActionClientInterface
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
-FOLLOW_DISTANCE = 0.5  # [m]
+FOLLOW_DISTANCE = 0.2  # [m]
+GOAL_TIMEOUT_SEC = 5.0 # [s]
 
 def _yaw_to_quaternion(yaw: float) -> Quaternion:
     q = Quaternion()
@@ -24,6 +25,8 @@ class Nav2Follow(ActionClientInterface):
     """
     Azione di following: calcola dinamicamente il goal basandosi sulla TF map->base_link
     e sulle coordinate del target lette dalla Blackboard.
+    La logica aggiornata ignora i nuovi goal fino al completamento/fallimento del precedente
+    o fino allo scadere di un timeout prestabilito.
     """
     def __init__(self, name="Naviga_Following"):
         super().__init__(name, NavigateToPose, "/navigate_to_pose")
@@ -33,12 +36,57 @@ class Nav2Follow(ActionClientInterface):
 
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(key=BlackboardKeys.TARGET_POSE.value, access=py_trees.common.Access.READ)
+        
+        # Nuove variabili per la gestione del timer e blocco nuovi goal
+        self.goal_timeout = GOAL_TIMEOUT_SEC
+        self.last_goal_time = None
 
     def setup(self, **kwargs):
         super().setup(**kwargs)
         self.tf_listener = TransformListener(self.tf_buffer, self.node)
         self.logger.info(f"[{self.name}] TF2 Listener inizializzato.")
         return True
+
+    def initialise(self):
+        """Chiamato automaticamente dall'albero quando il nodo passa da inattivo a RUNNING."""
+        super().initialise()
+        
+        # Registriamo il momento in cui il goal viene effettivamente inviato a Nav2
+        if self.node is not None:
+            self.last_goal_time = self.node.get_clock().now()
+            self.logger.info(f"[{self.name}] 🚀 Nuovo goal ACCETTATO. Ignoro nuovi target per max {self.goal_timeout}s.")
+        else:
+            self.logger.warning(f"[{self.name}] Attenzione: nodo ROS non disponibile per avviare il timer.")
+
+    def update(self):
+        """Chiamato ad ogni 'tick' dell'albero quando il nodo è RUNNING."""
+        # Eseguiamo il comportamento standard del client di azione
+        status = super().update()
+
+        if status == py_trees.common.Status.RUNNING:
+            # Il robot è in movimento verso il goal: controlliamo il timeout
+            if self.last_goal_time is not None and self.node is not None:
+                current_time = self.node.get_clock().now()
+                elapsed = (current_time - self.last_goal_time).nanoseconds / 1e9
+
+                if elapsed >= self.goal_timeout:
+                    self.logger.warning(f"[{self.name}] ⏱️ TIMEOUT SCADUTO ({self.goal_timeout}s). Abbandono il vecchio goal.")
+                    self.logger.info(f"[{self.name}] Restituisco FAILURE per forzare il reset e leggere l'ultimo target ArUco.")
+                    
+                    # Ritornando FAILURE forziamo l'interruzione di questo comportamento.
+                    # L'albero (Sequence memory=False) ripartirà e prenderà il nuovo goal.
+                    self.last_goal_time = None
+                    return py_trees.common.Status.FAILURE
+                else:
+                    # Feedback di debug per confermare che i nuovi goal vengono ignorati in questa fase
+                    self.logger.debug(f"[{self.name}] Inseguimento in corso... ignoro aggiornamenti. (elapsed: {elapsed:.1f}s)")
+        else:
+            # Se lo status è SUCCESS o FAILURE, il goal è stato portato a termine o ha fallito da solo
+            if self.last_goal_time is not None:
+                self.logger.info(f"[{self.name}] ✅ Goal precedente terminato con stato: {status.name}. Pronto per un NUOVO goal.")
+                self.last_goal_time = None
+
+        return status
 
     def _generate_goal_msg(self):
         try:
