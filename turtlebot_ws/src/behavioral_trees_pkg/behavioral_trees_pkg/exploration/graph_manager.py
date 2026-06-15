@@ -100,7 +100,7 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         self.file_g1 = file_g1
         self.file_g2 = file_g2
         self.blackboard = py_trees.blackboard.Client(name=self.name)
-        self.blackboard.register_key(key=BlackboardKeys.ROBOT_POSE.value, access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=BlackboardKeys.INITIAL_ROBOT_POSE.value, access=py_trees.common.Access.READ)
         self.blackboard.register_key(key="g1_data", access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key="g2_data", access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key="global_graph", access=py_trees.common.Access.WRITE)
@@ -121,11 +121,11 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         if self._initialized:
             return py_trees.common.Status.SUCCESS
 
-        if not self.blackboard.exists(BlackboardKeys.ROBOT_POSE.value):
-            self.logger.warning("In attesa del topic /amcl_pose per agganciare il grafo...")
+        if not self.blackboard.exists(BlackboardKeys.INITIAL_ROBOT_POSE.value):
+            self.logger.warning("In attesa del topic /initialpose per agganciare il grafo...")
             return py_trees.common.Status.RUNNING
 
-        robot_pose = self.blackboard.get(BlackboardKeys.ROBOT_POSE.value)
+        robot_pose = self.blackboard.get(BlackboardKeys.INITIAL_ROBOT_POSE.value)
         if not robot_pose:
             return py_trees.common.Status.RUNNING
 

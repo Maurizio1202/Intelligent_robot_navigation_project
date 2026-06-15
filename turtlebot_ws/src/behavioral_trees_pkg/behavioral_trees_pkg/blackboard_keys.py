@@ -12,9 +12,9 @@ class BlackboardKeys(Enum):
     TARGET_DETECTED     = "target_detected"       # bool:        True se il target è visibile
     TARGET_POSE         = "target_pose_global"    # PoseStamped: posa globale del target in frame 'map'
  
-    # — Odometry —
-    ROBOT_POSE          = "robot_pose"            # Odometry:    posa corrente del robot in frame 'map'
-                                                  # pubblicata da /odom e scritta da sensors_tree
+    # — Posa iniziale —
+    INITIAL_ROBOT_POSE          = "initial_robot_pose"            # PoseStamped: posa iniziale del robot in frame 'map'
+                                                  # pubblicata da /initialpose e scritta da sensors_tree
     
     # Esplorazione
     EXPLORATION_WAYPOINTS = "exploration_waypoints"

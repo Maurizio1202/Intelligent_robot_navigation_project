@@ -26,7 +26,7 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
     Subscriber attivi:
       /target_detected_status  → TARGET_DETECTED  (bool)
       /target_pose_global      → TARGET_POSE       (PoseStamped, frame 'map')
-      /odom                    → ROBOT_POSE        (Odometry,    frame 'odom'/'map')
+      /initialpose             → INITIAL_ROBOT_POSE (PoseStamped, frame 'map')
     """
     sensors_root = py_trees.composites.Parallel(
         name="Sensori_In_Ascolto",
@@ -57,18 +57,18 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
     #    del goal con offset (punto a FOLLOW_DISTANCE dal target).
     #    TurtleBot4: il topic è /odom (frame 'odom'); se usi robot_localization
     #    con fusione IMU+odom il topic corretto è /odometry/filtered.
-    odom_sync = py_trees_ros.subscribers.ToBlackboard(
-        name="Sync_Odometry",
-        topic_name="/odom",
-        topic_type=nav_msgs.msg.Odometry,
+    initialpose_sync = py_trees_ros.subscribers.ToBlackboard(
+        name="Sync_InitialPose",
+        topic_name="/initialpose",
+        topic_type=geometry_msgs.msg.PoseStamped,
         qos_profile=rclpy.qos.QoSProfile(
             reliability=rclpy.qos.ReliabilityPolicy.BEST_EFFORT,
             history=rclpy.qos.HistoryPolicy.KEEP_LAST,
             depth=1,
         ),
-        blackboard_variables={BlackboardKeys.ROBOT_POSE.value: None},
+        blackboard_variables={BlackboardKeys.INITIAL_ROBOT_POSE.value: None},
         clearing_policy=py_trees.common.ClearingPolicy.NEVER, # Mantiene l'ultimo valore registrato
     )
 
-    sensors_root.add_children([vision_status_sync, vision_pose_sync, odom_sync])
+    sensors_root.add_children([vision_status_sync, vision_pose_sync, initialpose_sync])
     return sensors_root

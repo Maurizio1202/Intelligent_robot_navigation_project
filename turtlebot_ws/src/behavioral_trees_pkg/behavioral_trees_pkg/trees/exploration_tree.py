@@ -18,7 +18,7 @@ def build_exploration_tree() -> py_trees.behaviour.Behaviour:
     exploration_root = Sequence(name="Esplorazione_Grafo_Root", memory=True)
     
     # 1. Nodo di Inizializzazione (Aggancio al grafo)
-    # Carica graph.yaml, trova il nodo più vicino a ROBOT_POSE e lo mette in CURRENT_EXPLORATION_POSE
+    # Carica graph.yaml, trova il nodo più vicino a INITIAL_ROBOT_POSE e lo mette in CURRENT_EXPLORATION_POSE
     init_graph = InitGraphExploration(name="Inizializza_e_Aggancia_Grafo", filepath="graph.yaml")
     
     # 2. Loop continuo di navigazione ed estrazione dei nodi
