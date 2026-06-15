@@ -23,6 +23,7 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         self._result_future  = None
         self._cancel_future  = None
         self._sending        = False
+        self._goal_rejected  = False
 
     def setup(self, **kwargs):
         self.node = kwargs.get("node")
@@ -33,6 +34,11 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         return True
 
     def update(self) -> py_trees.common.Status:
+        # Se il goal è stato rifiutato nel ciclo precedente, resettiamo e comunichiamo il fallimento
+        if self._goal_rejected:
+            self._reset_state()
+            return py_trees.common.Status.FAILURE
+
         # — Fase 1: Generazione e Invio Goal —
         if not self._sending and self._goal_handle is None:
             goal_msg = self._generate_goal_msg()
@@ -83,7 +89,7 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
 
         if not self._goal_handle.accepted:
             self.logger.error(f"[{self.name}] ❌ Nav2 ha rifiutato il goal")
-            self._reset_state()
+            self._goal_rejected = True  # Non resettiamo subito: lasciamo che update() veda l'errore
             return
 
         self.logger.info(f"[{self.name}] ✅ Nav2 ha accettato il goal")
@@ -99,8 +105,10 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         self._result_future = None
         self._cancel_future = None
         self._sending       = False
+        self._goal_rejected = False
 
     def _interpret_result(self, status: int) -> py_trees.common.Status:
+        # Se lo status è SUCCEEDED (4), ritorna SUCCESS. Tutti gli altri (es. 6 ABORTED) sono FAILURE.
         if status == GoalStatus.STATUS_SUCCEEDED:
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.FAILURE
