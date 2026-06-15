@@ -26,7 +26,7 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
     Subscriber attivi:
       /target_detected_status  → TARGET_DETECTED  (bool)
       /target_pose_global      → TARGET_POSE       (PoseStamped, frame 'map')
-      /initialpose             → INITIAL_ROBOT_POSE (PoseStamped, frame 'map')
+      /initialpose             → INITIAL_ROBOT_POSE (PoseWithCovarianceStamped, frame 'map')
     """
     sensors_root = py_trees.composites.Parallel(
         name="Sensori_In_Ascolto",
@@ -60,7 +60,7 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
     initialpose_sync = py_trees_ros.subscribers.ToBlackboard(
         name="Sync_InitialPose",
         topic_name="/initialpose",
-        topic_type=geometry_msgs.msg.PoseStamped,
+        topic_type=geometry_msgs.msg.PoseWithCovarianceStamped,
         qos_profile=rclpy.qos.QoSProfile(
             reliability=rclpy.qos.ReliabilityPolicy.BEST_EFFORT,
             history=rclpy.qos.HistoryPolicy.KEEP_LAST,
