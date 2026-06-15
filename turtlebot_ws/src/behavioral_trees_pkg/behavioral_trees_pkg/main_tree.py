@@ -106,15 +106,15 @@ def create_root() -> py_trees.behaviour.Behaviour:
 
     # Ramo 2: Esplorazione (bassa priorità, fallback)
     # Raggiunto solo quando il guardiano sopra blocca (target non visibile).
-    # guarded_exploration = EternalGuard(
-    #     name="Guardiano_Esplorazione",
-    #     condition=target_is_not_detected,
-    #     blackboard_keys={BlackboardKeys.TARGET_DETECTED.value},
-    #     child=build_exploration_tree(),
-    # )
+    guarded_exploration = EternalGuard(
+        name="Guardiano_Esplorazione",
+        condition=target_is_not_detected,
+        blackboard_keys={BlackboardKeys.TARGET_DETECTED.value},
+        child=build_exploration_tree(),
+    )
 
-    # main_control_loop.add_children([guarded_tracking, guarded_exploration])
-    main_control_loop.add_children([guarded_tracking])
+    main_control_loop.add_children([guarded_tracking, guarded_exploration])
+    # main_control_loop.add_children([guarded_tracking])
     root.add_children([sensors_branch, main_control_loop])
 
     return root
