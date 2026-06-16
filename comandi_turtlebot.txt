@@ -18,7 +18,8 @@ ros2 launch turtlebot4_navigation localization.launch.py map:=diem_map.yaml
 ros2 launch turtlebot4_navigation nav2.launch.py
 ros2 launch turtlebot4_viz view_robot.launch.py
 
-
+ros2 run behavioral_trees_pkg aruco_tf_bridge
+ros2 run behavioral_trees_pkg main_tree
 
 
 
