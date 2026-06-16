@@ -9,7 +9,7 @@ from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 class Nav2Explore(ActionClientInterface):
     """
     Azione per l'esplorazione: naviga verso una posa target sulla Blackboard.
-    Implementa il retry automatico: salta il nodo se fallisce per 3 volte di fila.
+    Intercetta il feedback di Nav2 e salta il nodo se il robot fa troppi recoveries.
     """
     def __init__(self, name="Naviga_Esplorazione", pose_key=BlackboardKeys.CURRENT_EXPLORATION_POSE.value):
         super().__init__(name, NavigateToPose, '/navigate_to_pose')
@@ -19,36 +19,45 @@ class Nav2Explore(ActionClientInterface):
         self.blackboard.register_key(key=self.pose_key, access=py_trees.common.Access.READ)
         self.blackboard.register_key(key="current_graph_node_id", access=py_trees.common.Access.READ)
         
-        # Variabili per gestire il salto dei nodi irraggiungibili
         self.current_target_node = None
-        self.failure_count = 0
-        self.MAX_FAILURES = 3
+        self._last_recovery_count = 0
+        self.MAX_RECOVERIES = 3
 
     def update(self):
-        # 1. Controlla se il nodo obiettivo è cambiato (se sì, azzeriamo il contatore dei fallimenti)
+        # 1. Tracciamo verso quale nodo stiamo andando
         node_id = self.blackboard.get("current_graph_node_id")
         if self.current_target_node != node_id:
             self.current_target_node = node_id
-            self.failure_count = 0
+            self._last_recovery_count = 0
 
-        # 2. Esegui la normale logica dell'Action Client (viaggio verso il target)
+        # --- 2. CONTROLLO DEI RECOVERY IN TEMPO REALE ---
+        if self._latest_feedback is not None and hasattr(self._latest_feedback, 'number_of_recoveries'):
+            recoveries = self._latest_feedback.number_of_recoveries
+            
+            # Stampiamo un log solo quando il numero cambia, per non intasare il terminale
+            if recoveries > self._last_recovery_count:
+                self.logger.warning(f"⚠️ Ostacolo rilevato! Nav2 sta eseguendo un recovery ({recoveries}/{self.MAX_RECOVERIES})")
+                self._last_recovery_count = recoveries
+
+            # Se supera la soglia, annulliamo il goal e consideriamo la navigazione completa
+            if recoveries >= self.MAX_RECOVERIES:
+                self.logger.error(f"❌ NODO {self.current_target_node} OSTRUITO! (Raggiunti {self.MAX_RECOVERIES} recoveries). Abbandono!")
+                
+                self.cancel_goal()
+                self._reset_state()
+                self._last_recovery_count = 0
+                
+                # Finto SUCCESS per far credere al BT di aver finito, così calcola subito il percorso per il nodo dopo
+                return py_trees.common.Status.SUCCESS
+
+        # --- 3. Esecuzione standard ---
         status = super().update()
 
-        # 3. LOGICA DI SKIP (Se fallisce la navigazione)
+        # --- 4. Sicurezza: Se Nav2 abortisce prima ancora di fare i recovery ---
         if status == py_trees.common.Status.FAILURE:
-            self.failure_count += 1
-            self.logger.warning(f"⚠️ Navigazione fallita verso {self.current_target_node}. Tentativo {self.failure_count}/{self.MAX_FAILURES}")
-            
-            if self.failure_count >= self.MAX_FAILURES:
-                self.logger.error(f"❌ NODO {self.current_target_node} IRRAGGIUNGIBILE DOPO {self.MAX_FAILURES} TENTATIVI! Salto al prossimo...")
-                self.failure_count = 0
-                return py_trees.common.Status.SUCCESS  # <--- Finto successo per far avanzare l'albero!
-            
-            return py_trees.common.Status.FAILURE
-
-        # Se ha avuto successo al primo colpo, azzera il contatore preventivamente
-        if status == py_trees.common.Status.SUCCESS:
-            self.failure_count = 0
+            self.logger.error(f"❌ NAVIGAZIONE ABORTITA verso {self.current_target_node}! Salto al prossimo...")
+            self._last_recovery_count = 0
+            return py_trees.common.Status.SUCCESS
 
         return status
 
@@ -62,7 +71,6 @@ class Nav2Explore(ActionClientInterface):
         goal_msg = NavigateToPose.Goal()
         goal_msg.pose = target_pose
         
-        # Aggiornamento timestamp per prevenire TF Timeout in Nav2
         if self.node is not None:
             goal_msg.pose.header.stamp = self.node.get_clock().now().to_msg()
         
