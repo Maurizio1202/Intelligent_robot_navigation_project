@@ -17,7 +17,6 @@ from behavioral_trees_pkg.trees.tracking_tree import build_tracking_tree
 
 def target_is_detected(blackboard: py_trees.blackboard.Blackboard) -> bool:
     """Lascia passare il tick solo se il target è visibile."""
-    print(f"DEBUG: target_is_detected → {blackboard.get(BlackboardKeys.TARGET_DETECTED.value)}")
     return blackboard.get(BlackboardKeys.TARGET_DETECTED.value) is True
 
 
@@ -126,7 +125,7 @@ def main():
     rclpy.init()
 
     root = create_root()
-    tree = py_trees_ros.trees.BehaviourTree(root=root, unicode_tree_debug=True)
+    tree = py_trees_ros.trees.BehaviourTree(root=root, unicode_tree_debug=False)
 
     try:
         tree.setup(timeout=15.0)

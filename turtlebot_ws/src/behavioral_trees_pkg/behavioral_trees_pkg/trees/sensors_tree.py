@@ -61,11 +61,7 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
         name="Sync_InitialPose",
         topic_name="/initialpose",
         topic_type=geometry_msgs.msg.PoseWithCovarianceStamped,
-        qos_profile=rclpy.qos.QoSProfile(
-            reliability=rclpy.qos.ReliabilityPolicy.BEST_EFFORT,
-            history=rclpy.qos.HistoryPolicy.KEEP_LAST,
-            depth=1,
-        ),
+        qos_profile=py_trees_ros.utilities.qos_profile_unlatched(),
         blackboard_variables={BlackboardKeys.INITIAL_ROBOT_POSE.value: None},
         clearing_policy=py_trees.common.ClearingPolicy.NEVER, # Mantiene l'ultimo valore registrato
     )

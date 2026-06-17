@@ -10,7 +10,7 @@ class Nav2Explore(ActionClientInterface):
     """
     Azione per l'esplorazione: naviga semplicemente verso una posa target sulla Blackboard.
     """
-    def __init__(self, name="Naviga_Esplorazione", pose_key=BlackboardKeys.TARGET_POSE.value):
+    def __init__(self, name="Naviga_Esplorazione", pose_key=BlackboardKeys.CURRENT_EXPLORATION_POSE.value):
         super().__init__(name, NavigateToPose, '/navigate_to_pose')
         
         self.pose_key = pose_key
