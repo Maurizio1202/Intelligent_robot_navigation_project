@@ -1,0 +1,323 @@
+graph:
+  n1:
+    predecessors:
+    - n45
+    successors:
+    - n2
+    x: -5.217392921447754
+    y: 0.10363682359457016
+  n10:
+    predecessors:
+    - n9
+    successors:
+    - n11
+    x: -8.824978828430176
+    y: -8.906420707702637
+  n11:
+    predecessors:
+    - n10
+    successors:
+    - n12
+    x: -5.585251808166504
+    y: -9.076659202575684
+  n12:
+    predecessors:
+    - n11
+    successors:
+    - n13
+    x: -0.8445633053779602
+    y: -0.0475354827940464
+  n13:
+    predecessors:
+    - n12
+    successors:
+    - n14
+    x: 4.237732887268066
+    y: -0.4932531714439392
+  n14:
+    predecessors:
+    - n13
+    successors:
+    - n15
+    x: 8.86202621459961
+    y: 0.19753104448318481
+  n15:
+    predecessors:
+    - n14
+    successors:
+    - n16
+    x: 15.277168273925781
+    y: -0.5731096863746643
+  n16:
+    predecessors:
+    - n15
+    successors:
+    - n17
+    x: 15.854965209960938
+    y: 5.811495304107666
+  n17:
+    predecessors:
+    - n16
+    successors:
+    - n18
+    x: 17.76626205444336
+    y: 2.635784864425659
+  n18:
+    predecessors:
+    - n17
+    successors:
+    - n19
+    x: 19.521520614624023
+    y: -9.563416481018066
+  n19:
+    predecessors:
+    - n18
+    successors:
+    - n20
+    x: 24.55970001220703
+    y: -10.187668800354004
+  n2:
+    predecessors:
+    - n1
+    successors:
+    - n3
+    x: -10.050614356994629
+    y: -0.30460914969444275
+  n20:
+    predecessors:
+    - n19
+    successors:
+    - n21
+    x: 31.853073120117188
+    y: -10.963960647583008
+  n21:
+    predecessors:
+    - n20
+    successors:
+    - n22
+    x: 35.335079193115234
+    y: -10.3536958694458
+  n22:
+    predecessors:
+    - n21
+    successors:
+    - n23
+    x: 39.99886703491211
+    y: -0.9989491701126099
+  n23:
+    predecessors:
+    - n22
+    successors:
+    - n24
+    x: 42.712345123291016
+    y: -1.5994277000427246
+  n24:
+    predecessors:
+    - n23
+    successors:
+    - n25
+    x: 47.5329704284668
+    y: -0.4353969693183899
+  n25:
+    predecessors:
+    - n24
+    successors:
+    - n26
+    x: 53.34651184082031
+    y: -1.8699954748153687
+  n26:
+    predecessors:
+    - n25
+    successors:
+    - n27
+    x: 56.54319763183594
+    y: -1.9081496000289917
+  n27:
+    predecessors:
+    - n26
+    successors:
+    - n28
+    x: 58.106021881103516
+    y: -16.654409408569336
+  n28:
+    predecessors:
+    - n27
+    successors:
+    - n29
+    x: 68.10657501220703
+    y: -16.830524444580078
+  n29:
+    predecessors:
+    - n28
+    successors:
+    - n30
+    x: 77.82286071777344
+    y: -17.78058433532715
+  n3:
+    predecessors:
+    - n2
+    successors:
+    - n4
+    x: -15.102453231811523
+    y: 0.7648053765296936
+  n30:
+    predecessors:
+    - n29
+    successors:
+    - n31
+    x: 78.91226196289062
+    y: -8.394039154052734
+  n31:
+    predecessors:
+    - n30
+    successors:
+    - n32
+    x: 78.43811798095703
+    y: 2.294297695159912
+  n32:
+    predecessors:
+    - n31
+    successors:
+    - n33
+    x: 71.13317108154297
+    y: 1.3132188320159912
+  n33:
+    predecessors:
+    - n32
+    successors:
+    - n34
+    x: 64.00276947021484
+    y: 1.4997167587280273
+  n34:
+    predecessors:
+    - n33
+    successors:
+    - n35
+    x: 58.59739303588867
+    y: 3.5643653869628906
+  n35:
+    predecessors:
+    - n34
+    successors:
+    - n36
+    x: 55.81206130981445
+    y: -11.285712242126465
+  n36:
+    predecessors:
+    - n35
+    successors:
+    - n37
+    x: 52.96211242675781
+    y: -10.608323097229004
+  n37:
+    predecessors:
+    - n36
+    successors:
+    - n38
+    x: 48.221275329589844
+    y: -11.658632278442383
+  n38:
+    predecessors:
+    - n37
+    successors:
+    - n39
+    x: 40.91581344604492
+    y: -11.383134841918945
+  n39:
+    predecessors:
+    - n38
+    successors:
+    - n40
+    x: 39.31552505493164
+    y: -10.327150344848633
+  n4:
+    predecessors:
+    - n3
+    successors:
+    - n5
+    x: -22.349390029907227
+    y: 0.5917792916297913
+  n40:
+    predecessors:
+    - n39
+    successors:
+    - n41
+    x: 35.69114685058594
+    y: -0.5499831438064575
+  n41:
+    predecessors:
+    - n40
+    successors:
+    - n42
+    x: 27.525697708129883
+    y: -0.8310399055480957
+  n42:
+    predecessors:
+    - n41
+    successors:
+    - n46
+    x: 19.369556427001953
+    y: -0.3655340075492859
+  n43:
+    predecessors:
+    - n46
+    successors:
+    - n44
+    x: 14.730437278747559
+    y: -9.975271224975586
+  n44:
+    predecessors:
+    - n43
+    successors:
+    - n45
+    x: 6.310246467590332
+    y: -9.59593677520752
+  n45:
+    predecessors:
+    - n44
+    successors:
+    - n1
+    x: -1.538798451423645
+    y: -9.176342964172363
+  n46:
+    predecessors:
+    - n42
+    successors:
+    - n43
+    x: 17.986602783203125
+    y: -12.974268913269043
+  n5:
+    predecessors:
+    - n4
+    successors:
+    - n6
+    x: -23.721012115478516
+    y: 5.697206974029541
+  n6:
+    predecessors:
+    - n5
+    successors:
+    - n7
+    x: -23.941364288330078
+    y: -3.7564432621002197
+  n7:
+    predecessors:
+    - n6
+    successors:
+    - n8
+    x: -24.0771484375
+    y: -9.7045316696167
+  n8:
+    predecessors:
+    - n7
+    successors:
+    - n9
+    x: -19.6525936126709
+    y: -8.669758796691895
+  n9:
+    predecessors:
+    - n8
+    successors:
+    - n10
+    x: -14.380250930786133
+    y: -8.264336585998535
