@@ -11,7 +11,7 @@ from tf2_ros import TransformException
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
 import tf2_geometry_msgs
-from target_tracker import TargetTracker
+from behavioral_trees_pkg.vision.target_tracker import TargetTracker
 
 
 class TargetDetector(Node):
