@@ -10,7 +10,8 @@ import math
 from tf2_ros import TransformException
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
-import tf2_geometry_msgs  # Cruciale: registra i tipi di TF2 per PoseStamped
+import tf2_geometry_msgs
+from target_tracker import TargetTracker
 
 
 class TargetDetector(Node):
@@ -60,6 +61,12 @@ class TargetDetector(Node):
         self.tf_buffer   = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
+        # Kalman Filter
+        self.tracker = TargetTracker(process_variance=0.5, measurement_variance=0.05)
+        self.target_state = "LOST" 
+        self.occlusion_start_time = None
+        self.MAX_OCCLUSION_TIME = 5.0
+
         # ArUco
         if hasattr(cv2.aruco, 'Dictionary_get'):
             self.aruco_dict   = cv2.aruco.Dictionary_get(cv2.aruco.DICT_4X4_50)
@@ -95,45 +102,34 @@ class TargetDetector(Node):
                 cv_image, self.aruco_dict, parameters=self.aruco_params
             )
 
-        detected_msg = Bool()
         current_time = self.get_clock().now()
+        current_time_sec = current_time.nanoseconds / 1e9
+        
+        # Variabile per comunicare con il Behavior Tree
+        is_target_active = False 
 
+        # ==========================================
+        # CASO A: TARGET RILEVATO DALLA TELECAMERA
+        # ==========================================
         if ids is not None and len(ids) > 0:
-            # 1. Aggiorniamo il timer dell'ultimo avvistamento
-            self.last_seen_time = current_time
-            
-            if not self.is_target_visible:
-                self.get_logger().info("🎯 Target Rilevato!")
-                self.is_target_visible = True
-
-            detected_msg.data = True
             cv2.aruco.drawDetectedMarkers(cv_image, corners, ids)
-
-            # — Da pixel a metri nel frame ottico della telecamera —
+            
+            # --- 1. Calcolo coordinate grezze (Ottico) ---
             c = corners[0][0]
             center_x_pixel = float(c[:, 0].mean())
-
-            # Larghezza robusta: media dei due lati orizzontali del marker
             width_top    = abs(c[1][0] - c[0][0])
             width_bottom = abs(c[2][0] - c[3][0])
             pixel_width  = float((width_top + width_bottom) / 2.0)
 
             if pixel_width > 0:
-                # 1. Trova la vera larghezza dell'immagine che ti sta arrivando
                 img_w = cv_image.shape[1]
-                
-                # 2. Forza il centro ottico (cx) al vero centro dell'immagine
                 real_cx = img_w / 2.0
-                
-                # 3. Scala fx se la CameraInfo è sfasata rispetto all'immagine
                 scale_factor = img_w / (self.cx * 2.0) if self.cx and self.cx > 0 else 1.0
                 real_fx = self.fx * scale_factor
 
-                # 4. Calcola con i valori corretti
                 distance_z = (self.marker_size_meters * real_fx) / pixel_width
                 offset_x   = (center_x_pixel - real_cx) * (distance_z / real_fx)
 
-                # — Posa nel frame ottico della camera —
                 pose_optical = PoseStamped()
                 pose_optical.header.stamp = rclpy.time.Time().to_msg()
                 pose_optical.header.frame_id = self.camera_frame_id
@@ -143,51 +139,80 @@ class TargetDetector(Node):
                 pose_optical.pose.orientation.w = 1.0
 
                 try:
-                    # Trasformazione in map
+                    # --- 2. Trasformazione in Mappa (Raw Data) ---
                     target_global = self.tf_buffer.transform(pose_optical, 'map')
+                    raw_x = target_global.pose.position.x
+                    raw_y = target_global.pose.position.y
                     
-                    # ==============================================================
-                    # CALCOLO E STAMPA DELLA DISTANZA REALE
-                    # ==============================================================
-                    # 1. Trova le coordinate del robot (base_link) rispetto a map
-                    t_robot = self.tf_buffer.lookup_transform('map', 'base_link', rclpy.time.Time())
-                    rx = t_robot.transform.translation.x
-                    ry = t_robot.transform.translation.y
+                    # --- 3. AGGIORNAMENTO FILTRO DI KALMAN ---
+                    pred_x, pred_y = self.tracker.update(raw_x, raw_y, current_time_sec)
                     
-                    # 2. Estrai le coordinate del target
-                    tx = target_global.pose.position.x
-                    ty = target_global.pose.position.y
+                    # Logica di transizione stato
+                    if self.target_state != "VISIBLE":
+                        self.get_logger().info("🎯 Target (Ri)Acquisito Visivamente! Kalman in Update.")
                     
-                    # 3. Calcola la distanza euclidea 2D
-                    distanza = math.sqrt((tx - rx)**2 + (ty - ry)**2)
+                    self.target_state = "VISIBLE"
+                    self.occlusion_start_time = None
+                    is_target_active = True
                     
-                    # 4. Stampa a schermo
-                    self.get_logger().info(f"📏 Distanza Robot -> Target: {distanza:.2f} metri")
-                    # ==============================================================
-                    
-                    # Usa il timestamp attuale SOLO per la pubblicazione finale
-                    target_global.pose.position.z = 0.0
-                    target_global.header.stamp = self.get_clock().now().to_msg()
-                    
-                    self.pose_pub.publish(target_global)
+                    # --- 4. Pubblicazione Posa Filtrata ---
+                    self._publish_global_pose(pred_x, pred_y, current_time)
 
                 except TransformException as ex:
                     self.get_logger().warning(f"TF Error: {ex}")
+
+        # ==========================================
+        # CASO B: TARGET OCCLUSO / PERSO
+        # ==========================================
         else:
-            time_since_last = (current_time - self.last_seen_time).nanoseconds / 1e9
+            if self.target_state == "VISIBLE":
+                # Il target è appena scomparso dietro un ostacolo
+                self.target_state = "OCCLUDED"
+                self.occlusion_start_time = current_time_sec
+                self.get_logger().warn("⚠️ Target occluso! Avvio PREDIZIONE di Kalman...")
 
-            if time_since_last <= self.target_lost_tolerance:
-                detected_msg.data = True
-            else:
-                if self.is_target_visible:
-                    self.get_logger().warn(f"⚠️ Target Perso! (Superata tolleranza di {self.target_lost_tolerance}s)")
-                    self.is_target_visible = False
-                detected_msg.data = False
+            if self.target_state == "OCCLUDED":
+                elapsed = current_time_sec - self.occlusion_start_time
+                
+                if elapsed < self.MAX_OCCLUSION_TIME:
+                    # Il fantasma è ancora valido: usiamo la predizione matematica
+                    pred_pos = self.tracker.predict(current_time_sec)
+                    if pred_pos:
+                        pred_x, pred_y = pred_pos
+                        is_target_active = True # Diciamo al BT che stiamo ancora tracciando!
+                        
+                        # Opzionale: Stampiamo a schermo la velocità stimata dal filtro
+                        vx, vy = self.tracker.get_velocity()
+                        self.get_logger().info(f"👻 Inseguendo il Fantasma (Predizione: X={pred_x:.2f}, Y={pred_y:.2f} | Vel: {math.hypot(vx, vy):.2f}m/s)")
+                        
+                        self._publish_global_pose(pred_x, pred_y, current_time)
+                else:
+                    # Occlusione troppo lunga: ci arrendiamo
+                    self.get_logger().error(f"❌ Target perso definitivamente (Timeout {self.MAX_OCCLUSION_TIME}s). Ritorno all'esplorazione.")
+                    self.tracker.reset()
+                    self.target_state = "LOST"
+                    is_target_active = False
 
+        # --- 5. Aggiornamento Behavior Tree ---
+        # Pubblichiamo True se VISIBLE o OCCLUDED. Pubblichiamo False solo se LOST.
+        detected_msg = Bool()
+        detected_msg.data = is_target_active
         self.detected_pub.publish(detected_msg)
 
         cv2.imshow("TurtleBot 4 Camera View", cv_image)
         cv2.waitKey(1)
+
+    def _publish_global_pose(self, x, y, current_time):
+        """Crea e pubblica il messaggio PoseStamped con i dati filtrati da Kalman."""
+        filtered_pose = PoseStamped()
+        filtered_pose.header.frame_id = 'map'
+        filtered_pose.header.stamp = current_time.to_msg()
+        filtered_pose.pose.position.x = x
+        filtered_pose.pose.position.y = y
+        filtered_pose.pose.position.z = 0.0
+        filtered_pose.pose.orientation.w = 1.0 # Nessuna rotazione per ora, il BT calcola lo Yaw
+        
+        self.pose_pub.publish(filtered_pose)
 
 
 def main(args=None):
