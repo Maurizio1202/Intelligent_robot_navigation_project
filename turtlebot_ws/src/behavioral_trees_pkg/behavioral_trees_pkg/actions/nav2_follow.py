@@ -12,9 +12,9 @@ from tf2_ros.transform_listener import TransformListener
 from behavioral_trees_pkg.actions.action_client_interface import ActionClientInterface
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
-FOLLOW_DISTANCE   = 0.2   # [m]  stop quando sei già abbastanza vicino
-REPLAN_INTERVAL   = 0.3   # [s]  quanto spesso mandi un nuovo goal (preempt)
-MIN_DELTA         = 0.05  # [m]  sotto questa soglia di spostamento del target non rimandiamo
+FOLLOW_DISTANCE   = 0.3   # [m]  stop quando sei già abbastanza vicino
+REPLAN_INTERVAL   = 0.1   # [s]  quanto spesso mandi un nuovo goal (preempt)
+MIN_DELTA         = 0.02  # [m]  sotto questa soglia di spostamento del target non rimandiamo
 
 def _yaw_to_quaternion(yaw: float) -> Quaternion:
     q = Quaternion()

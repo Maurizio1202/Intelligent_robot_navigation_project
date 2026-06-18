@@ -66,7 +66,7 @@ class TargetDetector(Node):
         self.target_state = "LOST"
         self.occlusion_start_time = None
         self.PREDICTION_DELAY = 2.0
-        self.MAX_OCCLUSION_TIME = 6.0
+        self.MAX_OCCLUSION_TIME = 10.0
         
         # Variabili per memorizzare l'ultimo punto stabile
         self.last_filtered_x = None
