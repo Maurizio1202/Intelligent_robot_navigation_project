@@ -3,7 +3,7 @@
 # =========================================================================
 # CONFIGURAZIONI GENERALI (Auto-rilevate)
 # =========================================================================
-TB4_IP="192.168.0.53"
+TB4_IP="192.168.0.54"
 
 # Trova dinamicamente la cartella esatta in cui si trova questo script
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"

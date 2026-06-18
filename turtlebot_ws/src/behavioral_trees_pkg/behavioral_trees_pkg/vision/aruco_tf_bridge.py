@@ -6,13 +6,12 @@ from geometry_msgs.msg import PoseStamped
 from cv_bridge import CvBridge
 import cv2
 import math
+import tf2_geometry_msgs
 
 from tf2_ros import TransformException
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
-import tf2_geometry_msgs
 from behavioral_trees_pkg.vision.target_tracker import TargetTracker
-
 
 class TargetDetector(Node):
     def __init__(self):
@@ -63,9 +62,15 @@ class TargetDetector(Node):
 
         # Kalman Filter
         self.tracker = TargetTracker(process_variance=0.5, measurement_variance=0.05)
-        self.target_state = "LOST" 
+        
+        self.target_state = "LOST"
         self.occlusion_start_time = None
-        self.MAX_OCCLUSION_TIME = 5.0
+        self.PREDICTION_DELAY = 2.0
+        self.MAX_OCCLUSION_TIME = 10.0
+        
+        # Variabili per memorizzare l'ultimo punto stabile
+        self.last_filtered_x = None
+        self.last_filtered_y = None
 
         # ArUco
         if hasattr(cv2.aruco, 'Dictionary_get'):
@@ -82,7 +87,7 @@ class TargetDetector(Node):
         self.fx = msg.k[0]
         self.cx = msg.k[2]
         self.camera_frame_id = msg.header.frame_id
-        self.get_logger().info(f"Camera frame: {self.camera_frame_id} | fx={self.fx:.1f} cx={self.cx:.1f}")
+        # self.get_logger().info(f"Camera frame: {self.camera_frame_id} | fx={self.fx:.1f} cx={self.cx:.1f}")
 
     def image_callback(self, msg):
         if self.fx is None:
@@ -147,6 +152,10 @@ class TargetDetector(Node):
                     # --- 3. AGGIORNAMENTO FILTRO DI KALMAN ---
                     pred_x, pred_y = self.tracker.update(raw_x, raw_y, current_time_sec)
                     
+                    # Salva l'ultima posizione valida da usare in caso di occlusione
+                    self.last_filtered_x = pred_x
+                    self.last_filtered_y = pred_y
+                    
                     # Logica di transizione stato
                     if self.target_state != "VISIBLE":
                         self.get_logger().info("🎯 Target (Ri)Acquisito Visivamente! Kalman in Update.")
@@ -166,35 +175,39 @@ class TargetDetector(Node):
         # ==========================================
         else:
             if self.target_state == "VISIBLE":
-                # Il target è appena scomparso dietro un ostacolo
+                # Il target è appena scomparso
                 self.target_state = "OCCLUDED"
                 self.occlusion_start_time = current_time_sec
-                self.get_logger().warn("⚠️ Target occluso! Avvio PREDIZIONE di Kalman...")
+                self.get_logger().warn(f"⚠️ Target scomparso. Fase di attesa statica di {self.PREDICTION_DELAY}s...")
 
             if self.target_state == "OCCLUDED":
                 elapsed = current_time_sec - self.occlusion_start_time
                 
                 if elapsed < self.MAX_OCCLUSION_TIME:
-                    # Il fantasma è ancora valido: usiamo la predizione matematica
-                    pred_pos = self.tracker.predict(current_time_sec)
-                    if pred_pos:
-                        pred_x, pred_y = pred_pos
-                        is_target_active = True # Diciamo al BT che stiamo ancora tracciando!
-                        
-                        # Opzionale: Stampiamo a schermo la velocità stimata dal filtro
-                        vx, vy = self.tracker.get_velocity()
-                        self.get_logger().info(f"👻 Inseguendo il Fantasma (Predizione: X={pred_x:.2f}, Y={pred_y:.2f} | Vel: {math.hypot(vx, vy):.2f}m/s)")
-                        
-                        self._publish_global_pose(pred_x, pred_y, current_time)
+                    is_target_active = True # Mantiene l'inseguimento attivo nel BT
+                    
+                    # SOTTO-FASE 1: Primi 2 secondi -> Mantieni l'ultima posizione nota (Filtro fermo)
+                    if elapsed <= self.PREDICTION_DELAY:
+                        if self.last_filtered_x is not None and self.last_filtered_y is not None:
+                            self.get_logger().info(f"⏳ Attesa ({elapsed:.1f}s/{self.PREDICTION_DELAY}s). Nav2 continua sull'ultimo punto noto.")
+                            self._publish_global_pose(self.last_filtered_x, self.last_filtered_y, current_time)
+                    
+                    # SOTTO-FASE 2: Dopo i 2 secondi -> Fai partire la predizione cinetica di Kalman
+                    else:
+                        pred_pos = self.tracker.predict(current_time_sec)
+                        if pred_pos:
+                            pred_x, pred_y = pred_pos
+                            vx, vy = self.tracker.get_velocity()
+                            self.get_logger().info(f"👻 Inseguendo il Fantasma (Predizione Kalman attiva): X={pred_x:.2f}, Y={pred_y:.2f} | Vel: {math.hypot(vx, vy):.2f}m/s")
+                            self._publish_global_pose(pred_x, pred_y, current_time)
                 else:
-                    # Occlusione troppo lunga: ci arrendiamo
-                    self.get_logger().error(f"❌ Target perso definitivamente (Timeout {self.MAX_OCCLUSION_TIME}s). Ritorno all'esplorazione.")
+                    # Timeout totale superato: ci arrendiamo
+                    self.get_logger().error(f"❌ Target perso definitivamente (Superati {self.MAX_OCCLUSION_TIME}s totali). Ritorno all'esplorazione.")
                     self.tracker.reset()
                     self.target_state = "LOST"
                     is_target_active = False
 
         # --- 5. Aggiornamento Behavior Tree ---
-        # Pubblichiamo True se VISIBLE o OCCLUDED. Pubblichiamo False solo se LOST.
         detected_msg = Bool()
         detected_msg.data = is_target_active
         self.detected_pub.publish(detected_msg)

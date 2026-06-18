@@ -136,7 +136,7 @@ def main():
         print(py_trees.display.unicode_tree(root))
         print("---------------------------------------------\n")
 
-        tree.tick_tock(period_ms=200.0)   # 5 Hz: più reattivo ai cambi di stato
+        tree.tick_tock(period_ms=100.0)   # 10 Hz: più reattivo ai cambi di stato
         rclpy.spin(tree.node)
 
         # executor = MultiThreadedExecutor()
