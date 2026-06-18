@@ -12,6 +12,7 @@ SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 WS_SETUP="$SCRIPT_DIR/install/setup.bash"
 MAP_PATH="$SCRIPT_DIR/src/map/diem_map.yaml"
 SCRIPTS_FOLDER="$SCRIPT_DIR/../scripts"
+NAV2_CUSTOM_PATH="$HOME/Scrivania/Intelligent_robot_navigation_project/turtlebot_ws/src/behavioral_trees_pkg/config/nav2_custom.yaml"
 
 # =========================================================================
 # COLORI PER L'OUTPUT TERMINALE
@@ -92,7 +93,7 @@ sleep 6
 # 4. RViz
 # =========================================================================
 echo -e "${YELLOW}[4/5] Avvio RViz in una nuova finestra...${NC}"
-launch_in_terminal "RViz2" "ros2 launch turtlebot4_viz view_robot.launch.py"
+launch_in_terminal "RViz2" "ros2 launch turtlebot4_viz view_robot.launch.py params_file:=$NAV2_CUSTOM_PATH"
 sleep 2
 
 # =========================================================================
