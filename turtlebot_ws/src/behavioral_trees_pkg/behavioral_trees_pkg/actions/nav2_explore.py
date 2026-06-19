@@ -69,16 +69,16 @@ class Nav2Explore(ActionClientInterface):
         
         # 1. Controlla che la chiave sia stata effettivamente popolata sulla Blackboard
         if not self.blackboard.exists(costmap_key):
-            self.logger.warning(f"[{self.name}] ⏳ Costmap non ancora presente sulla blackboard. Assumo nodo sicuro.")
+            self.logger.warning(f"[{self.name}] ⏳ EXIT 1: Chiave '{costmap_key}' non registrata sulla blackboard!")
             return True
             
         # 2. Ora è sicuro usare get()
         costmap = self.blackboard.get(costmap_key)
         if costmap is None:
+            self.logger.warning(f"[{self.name}] ⏳ EXIT 2: La costmap è None (il Subscriber non ha ancora ricevuto messaggi).")
             return True
 
         try:
-            # Dobbiamo allineare il tempo per la trasformazione
             target_pose_copy = PoseStamped()
             target_pose_copy.header.frame_id = target_pose.header.frame_id
             target_pose_copy.pose = target_pose.pose
@@ -86,14 +86,13 @@ class Nav2Explore(ActionClientInterface):
             if self.node is not None:
                 target_pose_copy.header.stamp = self.node.get_clock().now().to_msg()
 
-            # Trasformazione dinamica da 'map' al frame della costmap (solitamente 'odom')
             target_frame = costmap.header.frame_id
             pose_in_costmap = self.tf_buffer.transform(target_pose_copy, target_frame)
             cx = pose_in_costmap.pose.position.x
             cy = pose_in_costmap.pose.position.y
         except Exception as e:
-            self.logger.warning(f"[{self.name}] ⚠️ Attesa TF per validazione ostacoli: {e}")
-            return True # In caso di glitch TF, lasciamo gestire a Nav2
+            self.logger.warning(f"[{self.name}] ⚠️ EXIT 3: Attesa TF (Fallita transform da {target_pose.header.frame_id} a {costmap.header.frame_id}): {e}")
+            return True 
 
         info = costmap.info
         origin_x = info.origin.position.x
@@ -103,14 +102,17 @@ class Nav2Explore(ActionClientInterface):
         grid_x = int((cx - origin_x) / res)
         grid_y = int((cy - origin_y) / res)
 
-        # La Local Costmap è una "finestra" mobile.
+        # DEBUG: Stampiamo le coordinate calcolate prima di fare il check dei confini
+        self.logger.info(f"[{self.name}] DEBUG GRID: Nodo in (X={cx:.2f}, Y={cy:.2f}) -> Cella mappa: [{grid_x}, {grid_y}]. Dimensioni Mappa: {info.width}x{info.height}")
+
         if grid_x < 0 or grid_x >= info.width or grid_y < 0 or grid_y >= info.height:
+            self.logger.warning(f"[{self.name}] ❌ EXIT 4: Nodo fuori dai confini della costmap globale!")
             return True
 
         idx = grid_y * info.width + grid_x
         cost = costmap.data[idx]
-        self.logger.info(f"[{self.name}] Validazione Nodo {self.current_target_node} sulla Costmap -> Costo: {cost}")
-        # Se il costo è sconosciuto (-1) o letale (>= 90), il nodo è bloccato
+        self.logger.info(f"[{self.name}] ✅ Validazione Nodo {self.current_target_node} sulla Costmap -> Costo: {cost}")
+        
         if cost == -1 or cost >= 90:
             return False
 
