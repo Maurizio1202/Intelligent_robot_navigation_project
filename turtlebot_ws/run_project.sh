@@ -64,7 +64,7 @@ fi
 echo -e "${YELLOW}[1/5] Riavvio dei servizi TurtleBot4 su IP: ${TB4_IP}...${NC}"
 if [ -d "$SCRIPTS_FOLDER" ]; then
     pushd "$SCRIPTS_FOLDER" > /dev/null
-    bash turtlebot4_restart_services.bash "$TB4_IP"
+    #bash turtlebot4_restart_services.bash "$TB4_IP"
     popd > /dev/null
 else
     echo -e "${RED}❌ ERRORE: Cartella scripts non trovata in: $SCRIPTS_FOLDER${NC}"
