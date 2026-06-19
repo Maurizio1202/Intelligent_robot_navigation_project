@@ -25,7 +25,7 @@ class Nav2Explore(ActionClientInterface):
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(key=self.pose_key, access=py_trees.common.Access.READ)
         self.blackboard.register_key(key="current_graph_node_id", access=py_trees.common.Access.READ)
-        self.blackboard.register_key(key=BlackboardKeys.LOCAL_COSTMAP.value, access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=BlackboardKeys.GLOBAL_COSTMAP.value, access=py_trees.common.Access.READ)
 
         self.tf_buffer = Buffer()
         self.tf_listener = None
@@ -64,8 +64,8 @@ class Nav2Explore(ActionClientInterface):
         return super().update()
 
     def _is_target_safe_on_costmap(self, target_pose: PoseStamped) -> bool:
-        """Controlla se il nodo target cade sopra un ostacolo sulla Costmap Locale."""
-        costmap_key = BlackboardKeys.LOCAL_COSTMAP.value
+        """Controlla se il nodo target cade sopra un ostacolo sulla Costmap Globale."""
+        costmap_key = BlackboardKeys.GLOBAL_COSTMAP.value
         
         # 1. Controlla che la chiave sia stata effettivamente popolata sulla Blackboard
         if not self.blackboard.exists(costmap_key):
@@ -111,7 +111,7 @@ class Nav2Explore(ActionClientInterface):
         cost = costmap.data[idx]
         self.logger.info(f"[{self.name}] Validazione Nodo {self.current_target_node} sulla Costmap -> Costo: {cost}")
         # Se il costo è sconosciuto (-1) o letale (>= 90), il nodo è bloccato
-        if cost == 255 or cost >= 200:
+        if cost == -1 or cost >= 90:
             return False
 
         return True

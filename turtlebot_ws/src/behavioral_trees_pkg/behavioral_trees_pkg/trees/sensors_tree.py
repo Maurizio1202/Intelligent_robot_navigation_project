@@ -16,7 +16,7 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
       /target_detected_status  → TARGET_DETECTED  (bool)
       /target_pose_global      → TARGET_POSE       (PoseStamped, frame 'map')
       /initialpose             → INITIAL_ROBOT_POSE (PoseWithCovarianceStamped, frame 'map')
-      /local_costmap/costmap   → LOCAL_COSTMAP     (OccupancyGrid, frame 'map')
+      /global_costmap/costmap  → GLOBAL_COSTMAP     (OccupancyGrid, frame 'map')
     """
     sensors_root = py_trees.composites.Parallel(
         name="Sensori_In_Ascolto",
@@ -53,15 +53,15 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
         clearing_policy=py_trees.common.ClearingPolicy.NEVER,
     )
 
-    # 4. Sincronizzazione della Local Costmap
-    local_costmap_sync = py_trees_ros.subscribers.ToBlackboard(
-        name="Sync_Local_Costmap",
-        topic_name="/local_costmap/costmap",
+    # 4. Sincronizzazione della Global Costmap
+    global_costmap_sync = py_trees_ros.subscribers.ToBlackboard(
+        name="Sync_Global_Costmap",
+        topic_name="/global_costmap/costmap",
         topic_type=nav_msgs.msg.OccupancyGrid,
         qos_profile=py_trees_ros.utilities.qos_profile_unlatched(),
-        blackboard_variables={BlackboardKeys.LOCAL_COSTMAP.value: None},
+        blackboard_variables={BlackboardKeys.GLOBAL_COSTMAP.value: None},
         clearing_policy=py_trees.common.ClearingPolicy.NEVER,
     )
 
-    sensors_root.add_children([vision_status_sync, vision_pose_sync, initialpose_sync, local_costmap_sync])
+    sensors_root.add_children([vision_status_sync, vision_pose_sync, initialpose_sync, global_costmap_sync])
     return sensors_root

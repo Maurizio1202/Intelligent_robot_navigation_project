@@ -16,7 +16,7 @@ class BlackboardKeys(Enum):
     INITIAL_ROBOT_POSE  = "initial_robot_pose"    # PoseStamped: posa iniziale del robot in frame 'map'
     
     # — Ambiente —
-    LOCAL_COSTMAP       = "local_costmap"         # OccupancyGrid: mappa ostacoli a corto raggio
+    GLOBAL_COSTMAP       = "global_costmap"         # OccupancyGrid: mappa ostacoli a corto raggio
     
     # — Esplorazione —
     EXPLORATION_WAYPOINTS = "exploration_waypoints"
