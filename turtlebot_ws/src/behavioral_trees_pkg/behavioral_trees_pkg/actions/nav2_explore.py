@@ -102,6 +102,7 @@ class Nav2Explore(ActionClientInterface):
 
         idx = grid_y * info.width + grid_x
         cost = costmap.data[idx]
+        self.logger.debug(f"[{self.name}] Validazione Nodo {self.current_target_node} sulla Costmap -> Costo: {cost}")
 
         # Se il costo è sconosciuto (-1) o letale (>= 90), il nodo è bloccato
         if cost == -1 or cost >= 90:
