@@ -65,9 +65,18 @@ class Nav2Explore(ActionClientInterface):
 
     def _is_target_safe_on_costmap(self, target_pose: PoseStamped) -> bool:
         """Controlla se il nodo target cade sopra un ostacolo sulla Costmap Locale."""
-        costmap = self.blackboard.get(BlackboardKeys.LOCAL_COSTMAP.value)
+        costmap_key = BlackboardKeys.LOCAL_COSTMAP.value
+        
+        # 1. Controlla che la chiave sia stata effettivamente popolata sulla Blackboard
+        if not self.blackboard.exists(costmap_key):
+            self.logger.warning(f"[{self.name}] ⏳ Costmap non ancora presente sulla blackboard. Assumo nodo sicuro.")
+            return True
+            
+        # 2. Ora è sicuro usare get()
+        costmap = self.blackboard.get(costmap_key)
         if costmap is None:
             return True
+
         try:
             # Dobbiamo allineare il tempo per la trasformazione
             target_pose_copy = PoseStamped()
@@ -83,7 +92,7 @@ class Nav2Explore(ActionClientInterface):
             cx = pose_in_costmap.pose.position.x
             cy = pose_in_costmap.pose.position.y
         except Exception as e:
-            self.logger.warning(f"[{self.name}] Attesa TF per validazione ostacoli...")
+            self.logger.warning(f"[{self.name}] ⚠️ Attesa TF per validazione ostacoli: {e}")
             return True # In caso di glitch TF, lasciamo gestire a Nav2
 
         info = costmap.info
@@ -94,18 +103,15 @@ class Nav2Explore(ActionClientInterface):
         grid_x = int((cx - origin_x) / res)
         grid_y = int((cy - origin_y) / res)
 
-        # La Local Costmap è una "finestra" mobile di pochi metri quadrati.
-        # Se il nodo è lontano 10 metri, sarà fuori da questa griglia. In tal caso,
-        # lo consideriamo "teoricamente sicuro" e ci dirigiamo verso di lui.
+        # La Local Costmap è una "finestra" mobile.
         if grid_x < 0 or grid_x >= info.width or grid_y < 0 or grid_y >= info.height:
             return True
 
         idx = grid_y * info.width + grid_x
         cost = costmap.data[idx]
-        self.logger.debug(f"[{self.name}] Validazione Nodo {self.current_target_node} sulla Costmap -> Costo: {cost}")
-
+        self.logger.info(f"[{self.name}] Validazione Nodo {self.current_target_node} sulla Costmap -> Costo: {cost}")
         # Se il costo è sconosciuto (-1) o letale (>= 90), il nodo è bloccato
-        if cost == -1 or cost >= 90:
+        if cost == 255 or cost >= 200:
             return False
 
         return True

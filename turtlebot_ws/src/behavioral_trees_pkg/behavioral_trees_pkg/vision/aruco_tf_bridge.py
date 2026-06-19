@@ -118,11 +118,11 @@ class TargetDetector(Node):
         # 3. Leggiamo il valore di "pericolo" (0-254)
         idx = grid_y * info.width + grid_x
         cost = self.latest_costmap.data[idx]
-        self.get_logger().debug(f"Validazione Fantasma su Costmap -> Costo: {cost}")
+        self.get_logger().info(f"Validazione Fantasma su Costmap -> Costo: {cost}")
 
         # Valori: 0=Libero, 253=Inscritto/Pericoloso, 254=Ostacolo Letale, 255=Sconosciuto
         # Se il costo è maggiore di 200, è decisamente una zona non navigabile.
-        if cost == -1 or cost >= 90:
+        if cost == 255 or cost >= 200:
             return False
 
         return True
