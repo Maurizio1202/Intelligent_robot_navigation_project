@@ -8,7 +8,7 @@ from behavioral_trees_pkg.exploration.graph_manager import InitGraphExploration,
 from behavioral_trees_pkg.actions.nav2_explore import Nav2Explore
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
-def build_exploration_tree() -> py_trees.behaviour.Behaviour:
+def build_global_exploration_tree() -> py_trees.behaviour.Behaviour:
     """
     Costruisce il sotto-albero dedicato all'esplorazione autonoma tramite grafo topologico.
     """

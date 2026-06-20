@@ -21,3 +21,6 @@ class BlackboardKeys(Enum):
     # — Esplorazione —
     EXPLORATION_WAYPOINTS = "exploration_waypoints"
     CURRENT_EXPLORATION_POSE = "current_exploration_pose"
+
+    # — Stati di transizione —
+    LOCAL_EXPLORATION_PENDING = "local_exploration_pending" # bool: True se dobbiamo fare la mini-esplorazione
