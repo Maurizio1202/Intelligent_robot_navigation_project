@@ -4,7 +4,7 @@
 import operator
 import py_trees
 from py_trees.composites import Sequence
-from py_trees.behaviours import CheckBlackboardVariableValue
+from py_trees.behaviours import CheckBlackboardVariableValue, SetBlackboardVariable
 from py_trees.common import ComparisonExpression
 
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
@@ -40,9 +40,17 @@ def build_tracking_tree() -> py_trees.behaviour.Behaviour:
         ),
     )
 
+    # Imposta il flag per ricordarci che stiamo inseguendo
+    set_local_explo_flag = SetBlackboardVariable(
+        name="Set_Flag_Mini_Esplorazione",
+        variable_name=BlackboardKeys.LOCAL_EXPLORATION_PENDING.value,
+        variable_value=True,
+        overwrite=True
+    )
+
     # Azione: segue il target con goal continuo e replan automatico
     nav2_follow = Nav2Follow(name="Nav2_Follow_Target")
 
-    tracking_root.add_children([check_target_visible, nav2_follow])
+    tracking_root.add_children([check_target_visible, set_local_explo_flag, nav2_follow])
 
     return tracking_root

@@ -1,0 +1,58 @@
+center:
+  x: 47.92
+  y: -6.33
+graph:
+  n22:
+    predecessors:
+    - n23
+    - n27
+    successors:
+    - n23
+    - n27
+    x: 39.70725631713867
+    y: -0.9713258743286133
+  n23:
+    predecessors:
+    - n22
+    - n24
+    successors:
+    - n22
+    - n24
+    x: 39.54829025268555
+    y: -10.68951416015625
+  n24:
+    predecessors:
+    - n23
+    - n25
+    successors:
+    - n23
+    - n25
+    x: 46.83024597167969
+    y: -11.208353042602539
+  n25:
+    predecessors:
+    - n24
+    - n26
+    successors:
+    - n24
+    - n26
+    x: 56.27764129638672
+    y: -11.360650062561035
+  n26:
+    predecessors:
+    - n25
+    - n27
+    successors:
+    - n25
+    - n27
+    x: 57.069026947021484
+    y: -2.047142505645752
+  n27:
+    predecessors:
+    - n26
+    - n22
+    successors:
+    - n26
+    - n22
+    x: 48.414466857910156
+    y: -1.6185498237609863

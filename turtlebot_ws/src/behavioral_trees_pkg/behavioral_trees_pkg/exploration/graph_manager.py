@@ -9,6 +9,9 @@ from geometry_msgs.msg import PoseStamped, Point
 from visualization_msgs.msg import Marker, MarkerArray
 from std_msgs.msg import ColorRGBA
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
+import rclpy
+from tf2_ros.buffer import Buffer
+from tf2_ros.transform_listener import TransformListener
 
 def euler_to_quaternion(yaw, pitch=0, roll=0):
     qx = math.sin(roll/2) * math.cos(pitch/2) * math.cos(yaw/2) - math.cos(roll/2) * math.sin(pitch/2) * math.sin(yaw/2)
@@ -332,3 +335,229 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
                     new_path.append(succ)
                     queue.append(new_path)
         return []
+
+def get_yaw_from_quaternion(q):
+    """Semplice conversione quaternione -> yaw per la Similarità Coseno"""
+    siny_cosp = 2 * (q.w * q.z + q.x * q.y)
+    cosy_cosp = 1 - 2 * (q.y * q.y + q.z * q.z)
+    return math.atan2(siny_cosp, cosy_cosp)
+
+class InitLocalSearch(py_trees.behaviour.Behaviour):
+    def __init__(self, name="Inizializza_Ricerca_Zona"):
+        super().__init__(name)
+        self.blackboard = py_trees.blackboard.Client(name=self.name)
+        self.blackboard.register_key(key=BlackboardKeys.ZONE_SEARCH_INIT.value, access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=BlackboardKeys.ZONE_SEARCH_INIT.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key="zone_data", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key="active_zone_name", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key="active_zone_visited", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key="current_zone_node_id", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.CURRENT_ZONE_POSE.value, access=py_trees.common.Access.WRITE)
+
+        self.tf_buffer = Buffer()
+        self.tf_listener = None
+
+    def setup(self, **kwargs):
+        self.node = kwargs.get('node')
+        self.tf_listener = TransformListener(self.tf_buffer, self.node)
+        return True
+
+    def update(self):
+        if self.blackboard.exists(BlackboardKeys.ZONE_SEARCH_INIT.value) and self.blackboard.get(BlackboardKeys.ZONE_SEARCH_INIT.value):
+            return py_trees.common.Status.SUCCESS
+
+        self.logger.info(f"🔍 [{self.name}] Target perso. Avvio analisi Zone di fallback...")
+
+        try:
+            t = self.tf_buffer.lookup_transform('map', 'base_link', rclpy.time.Time())
+            rx = t.transform.translation.x
+            ry = t.transform.translation.y
+        except Exception as e:
+            self.logger.warning(f"[{self.name}] Attesa TF per localizzare il robot... {e}")
+            return py_trees.common.Status.RUNNING
+
+        # 1. Carica i 5 file di zona
+        zone_data_dict = {}
+        for i in range(1, 6):
+            filename = f"zona{i}.yaml"
+            try:
+                import yaml
+                with open(filename, 'r') as fz:
+                    data = yaml.safe_load(fz)
+                    # Gestisce eventuale mancanza del centro mettendo un default
+                    if 'center' not in data:
+                        data['center'] = {'x': 0.0, 'y': 0.0} 
+                    zone_data_dict[f"zona{i}"] = data
+            except Exception as e:
+                self.logger.debug(f"File {filename} non trovato, salto.")
+
+        if not zone_data_dict:
+            self.logger.error(f"[{self.name}] ❌ Nessuna zona caricata! Disattivo ricerca locale.")
+            self.blackboard.set(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, False)
+            return py_trees.common.Status.FAILURE
+
+        # 2. Trova la Zona più vicina rispetto al 'center'
+        min_center_dist = float('inf')
+        best_zone = None
+
+        for z_name, z_data in zone_data_dict.items():
+            cx, cy = z_data['center']['x'], z_data['center']['y']
+            dist = math.hypot(cx - rx, cy - ry)
+            self.logger.info(f"📐 [{self.name}] Distanza dal centro di {z_name}: {dist:.2f}m")
+            if dist < min_center_dist:
+                min_center_dist = dist
+                best_zone = z_name
+
+        self.logger.info(f"✅ [{self.name}] ZONA SCELTA: {best_zone} (Distanza Centro: {min_center_dist:.2f}m)")
+
+        # 3. Trova il nodo più vicino all'interno della zona scelta
+        best_zone_graph = zone_data_dict[best_zone].get('graph', {})
+        min_node_dist = float('inf')
+        best_node = None
+
+        for n_id, coords in best_zone_graph.items():
+            dist = math.hypot(coords['x'] - rx, coords['y'] - ry)
+            if dist < min_node_dist:
+                min_node_dist = dist
+                best_node = n_id
+
+        self.logger.info(f"📍 [{self.name}] NODO DI PARTENZA: {best_node} (Distanza: {min_node_dist:.2f}m)")
+
+        # Salva lo stato
+        self.blackboard.set("zone_data", zone_data_dict)
+        self.blackboard.set("active_zone_name", best_zone)
+        self.blackboard.set("active_zone_visited", set())
+        self.blackboard.set("current_zone_node_id", best_node)
+
+        pose = PoseStamped()
+        pose.header.frame_id = 'map'
+        pose.pose.position.x = best_zone_graph[best_node]['x']
+        pose.pose.position.y = best_zone_graph[best_node]['y']
+        self.blackboard.set(BlackboardKeys.CURRENT_ZONE_POSE.value, pose)
+
+        self.blackboard.set(BlackboardKeys.ZONE_SEARCH_INIT.value, True)
+        return py_trees.common.Status.SUCCESS
+
+class GetNextZoneNode(py_trees.behaviour.Behaviour):
+    def __init__(self, name="Calcola_Prossimo_Nodo_Zona"):
+        super().__init__(name)
+        self.blackboard = py_trees.blackboard.Client(name=self.name)
+        # Registriamo l'accesso in lettura all'ultima posa nota del target
+        self.blackboard.register_key(key=BlackboardKeys.TARGET_POSE.value, access=py_trees.common.Access.READ)
+
+    def update(self):
+        zone_name = self.blackboard.get("active_zone_name")
+        visited = self.blackboard.get("active_zone_visited")
+        current_id = self.blackboard.get("current_zone_node_id")
+        zone_data_dict = self.blackboard.get("zone_data")
+        
+        current_graph = zone_data_dict[zone_name].get('graph', {})
+        
+        visited.add(current_id)
+        self.blackboard.set("active_zone_visited", visited)
+
+        # Se zona completata
+        if len(visited) >= len(current_graph):
+            self.logger.info(f"🏁 [{self.name}] Zona {zone_name} ispezionata completamente. Ritorno all'Esplorazione Globale.")
+            self.blackboard.set(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, False)
+            self.blackboard.set(BlackboardKeys.ZONE_SEARCH_INIT.value, False)
+            return py_trees.common.Status.FAILURE
+
+        successors = current_graph[current_id].get('successors', [])
+        unvisited = [n for n in successors if n not in visited]
+
+        next_id = None
+
+        if not unvisited:
+            # VICOLO CIECO: Recovery tramite BFS
+            self.logger.info(f"⚠️ [{self.name}] Vicolo cieco in {current_id}. Cerco nodo non visitato via BFS...")
+            next_id = self._fallback_bfs(current_id, current_graph, visited)
+            if not next_id:
+                self.logger.warning(f"❌ [{self.name}] Nessun percorso trovato. Abortisco zona.")
+                self.blackboard.set(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, False)
+                return py_trees.common.Status.FAILURE
+        elif len(unvisited) == 1:
+            # Scelta obbligata
+            next_id = unvisited[0]
+            self.logger.info(f"➡️ [{self.name}] Scelta obbligata. Prossimo nodo: {next_id}")
+        else:
+            # SCELTA MULTIPLA: Uso Similarità Coseno basata sul vettore di fuga di Kalman
+            next_id = self._select_by_cosine_similarity(current_id, unvisited, current_graph)
+
+        self.blackboard.set("current_zone_node_id", next_id)
+        
+        pose = PoseStamped()
+        pose.header.frame_id = 'map'
+        pose.pose.position.x = current_graph[next_id]['x']
+        pose.pose.position.y = current_graph[next_id]['y']
+        self.blackboard.set(BlackboardKeys.CURRENT_ZONE_POSE.value, pose)
+        
+        return py_trees.common.Status.SUCCESS
+
+    def _select_by_cosine_similarity(self, current_id, unvisited_nodes, graph):
+        """
+        Sceglie il nodo successivo massimizzando la similarità coseno tra i rami del grafo
+        e il VETTORE DI FUGA (direzione del target) salvato dal Filtro di Kalman.
+        """
+        target_pose = self.blackboard.get(BlackboardKeys.TARGET_POSE.value)
+        
+        if target_pose is None:
+            self.logger.warning(f"[{self.name}] Nessuna posa target salvata. Uso il primo nodo libero.")
+            return unvisited_nodes[0]
+
+        # Estraiamo l'angolo di fuga del target dal quaternione salvato da aruco_tf_bridge
+        q = target_pose.pose.orientation
+        target_yaw = get_yaw_from_quaternion(q)
+
+        # Vettore direzione di fuga del bersaglio (Normalizzato)
+        t_vec_x = math.cos(target_yaw)
+        t_vec_y = math.sin(target_yaw)
+
+        curr_x = graph[current_id]['x']
+        curr_y = graph[current_id]['y']
+
+        best_node = None
+        max_cos_sim = -float('inf')
+
+        self.logger.info(f"🧭 [{self.name}] Bivio a {current_id}. Direzione fuga target: Yaw={math.degrees(target_yaw):.1f}°")
+
+        for succ_id in unvisited_nodes:
+            succ_x = graph[succ_id]['x']
+            succ_y = graph[succ_id]['y']
+
+            # Vettore ramo (da nodo corrente a successore)
+            dx = succ_x - curr_x
+            dy = succ_y - curr_y
+            norm = math.hypot(dx, dy)
+
+            if norm == 0:
+                continue
+
+            dx /= norm
+            dy /= norm
+
+            # Cosine Similarity: Prodotto scalare tra il vettore del ramo e la fuga del target
+            cos_sim = (t_vec_x * dx) + (t_vec_y * dy)
+            self.logger.info(f"   -> Ramo verso {succ_id}: CosSim = {cos_sim:.3f}")
+
+            if cos_sim > max_cos_sim:
+                max_cos_sim = cos_sim
+                best_node = succ_id
+
+        self.logger.info(f"🎯 [{self.name}] Scelto {best_node} (Più allineato alla fuga del target, CosSim: {max_cos_sim:.3f})")
+        return best_node
+
+    def _fallback_bfs(self, start_id, current_graph, visited):
+        from collections import deque
+        queue = deque([[start_id]])
+        seen = {start_id}
+        while queue:
+            path = queue.popleft()
+            node = path[-1]
+            if node not in visited:
+                return path[1] # Ritorna il PRIMO passo verso il nodo non visitato
+            for succ in current_graph[node].get('successors', []):
+                if succ not in seen:
+                    seen.add(succ)
+                    queue.append(path + [succ])
+        return None

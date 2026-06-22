@@ -34,10 +34,6 @@ class TargetDetector(Node):
         from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
         camera_qos = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT, history=HistoryPolicy.KEEP_LAST, depth=1)
         self.subscription = self.create_subscription(CompressedImage, '/oakd/rgb/preview/image_raw/compressed', self.image_callback, camera_qos)
-        
-        # Local Costmap (La mappa degli ostacoli a corto raggio)
-        self.latest_costmap = None
-        self.costmap_sub = self.create_subscription(OccupancyGrid, '/local_costmap/costmap', self.costmap_callback, 10)
 
         # Publisher per il Behavior Tree
         self.detected_pub = self.create_publisher(Bool, '/target_detected_status', 10)
@@ -58,8 +54,8 @@ class TargetDetector(Node):
         self.PREDICTION_DELAY = 2.0
         self.MAX_OCCLUSION_TIME = 10.0 
         
-        self.last_safe_x = None
-        self.last_safe_y = None
+        self.last_filtered_x = None
+        self.last_filtered_y = None
 
         # ArUco Init
         if hasattr(cv2.aruco, 'Dictionary_get'):
@@ -69,62 +65,13 @@ class TargetDetector(Node):
             self.aruco_dict   = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
             self.aruco_params = cv2.aruco.DetectorParameters()
 
-        self.get_logger().info('Nodo Visione + Kalman + Costmap Aware avviato!')
+        self.get_logger().info('Nodo Visione + Kalman avviato!')
 
     def camera_info_callback(self, msg):
         self.fx = msg.k[0]
         self.cx = msg.k[2]
         self.camera_frame_id = msg.header.frame_id
 
-    def costmap_callback(self, msg):
-        """Salva in memoria l'ultima costmap disponibile."""
-        self.latest_costmap = msg
-
-    def _is_pose_safe_on_costmap(self, x_map, y_map):
-        """Controlla se le coordinate X,Y (nel frame 'map') cadono su un ostacolo letale."""
-        if self.latest_costmap is None:
-            return True # Se non abbiamo ancora la costmap, diamo fiducia
-
-        # 1. Trasformiamo le coordinate dal frame 'map' al frame della costmap (spesso 'odom')
-        pose_in_map = PoseStamped()
-        pose_in_map.header.frame_id = 'map'
-        pose_in_map.header.stamp = self.get_clock().now().to_msg()
-        pose_in_map.pose.position.x = float(x_map)
-        pose_in_map.pose.position.y = float(y_map)
-        pose_in_map.pose.orientation.w = 1.0
-
-        try:
-            target_frame = self.latest_costmap.header.frame_id
-            pose_in_costmap = self.tf_buffer.transform(pose_in_map, target_frame)
-            cx = pose_in_costmap.pose.position.x
-            cy = pose_in_costmap.pose.position.y
-        except Exception:
-            # Se la trasformazione fallisce, assumiamo le coordinate uguali o neghiamo
-            cx, cy = x_map, y_map
-
-        # 2. Ricaviamo gli indici della matrice della costmap
-        info = self.latest_costmap.info
-        origin_x = info.origin.position.x
-        origin_y = info.origin.position.y
-        res = info.resolution
-
-        grid_x = int((cx - origin_x) / res)
-        grid_y = int((cy - origin_y) / res)
-
-        # Se il fantasma esce dai confini della costmap locale (troppo lontano dal robot) lo blocchiamo
-        if grid_x < 0 or grid_x >= info.width or grid_y < 0 or grid_y >= info.height:
-            return False 
-
-        # 3. Leggiamo il valore di "pericolo" (0-254)
-        idx = grid_y * info.width + grid_x
-        cost = self.latest_costmap.data[idx]
-
-        # Valori: 0=Libero, 253=Inscritto/Pericoloso, 254=Ostacolo Letale, 255=Sconosciuto
-        # Se il costo è maggiore di 200, è decisamente una zona non navigabile.
-        if cost == -1 or cost >= 90:
-            return False
-
-        return True
 
     def _publish_marker(self, x, y, marker_id, r, g, b, stamp):
         """Disegna una sfera su RViz2 per vedere cosa pensa il robot."""
@@ -199,9 +146,10 @@ class TargetDetector(Node):
 
                     # 2. Esegui Filtro Kalman
                     pred_x, pred_y = self.tracker.update(raw_x, raw_y, current_time_sec)
+                    vx, vy = self.tracker.get_velocity()
                     
-                    self.last_safe_x = pred_x
-                    self.last_safe_y = pred_y
+                    self.last_filtered_x = pred_x
+                    self.last_filtered_y = pred_y
                     
                     if self.target_state != "VISIBLE":
                         self.get_logger().info("🎯 Target Acquisito! Kalman in Update.")
@@ -212,7 +160,7 @@ class TargetDetector(Node):
                     
                     # 3. Pubblica il Marker VERDE (Dato Filtrato)
                     self._publish_marker(pred_x, pred_y, 1, 0.0, 1.0, 0.0, current_time.to_msg())
-                    self._publish_global_pose(pred_x, pred_y, current_time)
+                    self._publish_global_pose(pred_x, pred_y, current_time, vx, vy)
 
                 except TransformException:
                     pass
@@ -228,35 +176,24 @@ class TargetDetector(Node):
 
             if self.target_state == "OCCLUDED":
                 elapsed = current_time_sec - self.occlusion_start_time
+                vx, vy = self.tracker.get_velocity()
                 
                 if elapsed < self.MAX_OCCLUSION_TIME:
                     is_target_active = True 
                     
                     if elapsed <= self.PREDICTION_DELAY:
-                        if self.last_safe_x is not None:
-                            self._publish_global_pose(self.last_safe_x, self.last_safe_y, current_time)
-                            # Sfera Gialla su punto statico
-                            self._publish_marker(self.last_safe_x, self.last_safe_y, 1, 1.0, 1.0, 0.0, current_time.to_msg())
+                        if self.last_filtered_x is not None and self.last_filtered_y is not None:
+                            self.get_logger().info(f"⏳ Attesa ({elapsed:.1f}s/{self.PREDICTION_DELAY}s). Nav2 continua sull'ultimo punto noto.")
+                            self._publish_global_pose(self.last_filtered_x, self.last_filtered_y, current_time, vx, vy)
+                            self._publish_marker(self.last_filtered_x, self.last_filtered_y, 1, 1.0, 1.0, 0.0, current_time.to_msg())
                     else:
                         pred_pos = self.tracker.predict(current_time_sec)
-                        if pred_pos and self.last_safe_x is not None:
+                        if pred_pos:
                             pred_x, pred_y = pred_pos
-                            
-                            # --- CONTROLLO OSTALCOLI SULLA COSTMAP ---
-                            if self._is_pose_safe_on_costmap(pred_x, pred_y):
-                                # Il fantasma è in zona sicura, aggiorniamo il record
-                                self.last_safe_x = pred_x
-                                self.last_safe_y = pred_y
-                                self.get_logger().info(f"👻 Fantasma libero: X={pred_x:.2f}, Y={pred_y:.2f}")
-                            else:
-                                # Il fantasma sta per sbattere! Blocchiamolo all'ultima posizione sicura
-                                pred_x = self.last_safe_x
-                                pred_y = self.last_safe_y
-                                self.get_logger().warn("🛑 Fantasma fermato dalla Costmap! (Ostacolo rilevato)")
-
+                            self.get_logger().info(f"👻 Fantasma libero: X={pred_x:.2f}, Y={pred_y:.2f} | Vel vettoriale: Vx={vx:.2f}, Vy={vy:.2f}")
                             # Pubblica Marker GIALLO (Predizione validata/fermata)
                             self._publish_marker(pred_x, pred_y, 1, 1.0, 1.0, 0.0, current_time.to_msg())
-                            self._publish_global_pose(pred_x, pred_y, current_time)
+                            self._publish_global_pose(pred_x, pred_y, current_time, vx, vy)
                 else:
                     self.get_logger().error("❌ Target perso definitivamente. Ritorno all'esplorazione.")
                     self.tracker.reset()
@@ -271,13 +208,24 @@ class TargetDetector(Node):
         cv2.imshow("TurtleBot 4 Camera View", cv_image)
         cv2.waitKey(1)
 
-    def _publish_global_pose(self, x, y, current_time):
+    def _publish_global_pose(self, x, y, current_time, vx=0.0, vy=0.0):
         pose = PoseStamped()
         pose.header.frame_id = 'map'
         pose.header.stamp = current_time.to_msg()
-        pose.pose.position.x = x
-        pose.pose.position.y = y
-        pose.pose.orientation.w = 1.0
+        pose.pose.position.x = float(x)
+        pose.pose.position.y = float(y)
+        pose.pose.position.z = 0.0
+        
+        # Trasformiamo il vettore di velocità in un angolo Yaw
+        # Se il target è fermo (vx=0, vy=0), manteniamo l'angolo 0.
+        yaw = math.atan2(vy, vx) if (vx != 0 or vy != 0) else 0.0
+        
+        # Conversione rapida Yaw -> Quaternione
+        pose.pose.orientation.x = 0.0
+        pose.pose.orientation.y = 0.0
+        pose.pose.orientation.z = math.sin(yaw / 2.0)
+        pose.pose.orientation.w = math.cos(yaw / 2.0)
+        
         self.pose_pub.publish(pose)
 
 def main(args=None):

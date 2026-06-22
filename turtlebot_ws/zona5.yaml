@@ -1,0 +1,40 @@
+center:
+  x: 68.56
+  y: -7.83
+graph:
+  n30:
+    predecessors:
+    - n29
+    - n31
+    successors:
+    - n29
+    - n31
+    x: 58.9434700012207
+    y: -16.657135009765625
+  n31:
+    predecessors:
+    - n30
+    - n28
+    successors:
+    - n30
+    - n28
+    x: 77.517578125
+    y: -17.383441925048828
+  n28:
+    predecessors:
+    - n29
+    - n31
+    successors:
+    - n29
+    - n31
+    x: 78.38211059570312
+    y: 1.1774822473526
+  n29:
+    predecessors:
+    - n28
+    - n30
+    successors:
+    - n28
+    - n30
+    x: 59.941856384277344
+    y: 1.7161134481430054

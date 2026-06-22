@@ -13,9 +13,16 @@ class BlackboardKeys(Enum):
     TARGET_POSE         = "target_pose_global"    # PoseStamped: posa globale del target in frame 'map'
  
     # — Posa iniziale —
-    INITIAL_ROBOT_POSE          = "initial_robot_pose"            # PoseStamped: posa iniziale del robot in frame 'map'
-                                                  # pubblicata da /initialpose e scritta da sensors_tree
+    INITIAL_ROBOT_POSE  = "initial_robot_pose"    # PoseStamped: posa iniziale del robot in frame 'map'
     
-    # Esplorazione
+    # — Ambiente —
+    GLOBAL_COSTMAP       = "global_costmap"         # OccupancyGrid: mappa ostacoli a corto raggio
+    
+    # — Esplorazione —
     EXPLORATION_WAYPOINTS = "exploration_waypoints"
     CURRENT_EXPLORATION_POSE = "current_exploration_pose"
+
+    # — Stati di transizione —
+    LOCAL_EXPLORATION_PENDING = "local_exploration_pending" # bool: True se dobbiamo fare la mini-esplorazione
+    ZONE_SEARCH_INIT          = "zone_search_init"          
+    CURRENT_ZONE_POSE         = "current_zone_pose"
