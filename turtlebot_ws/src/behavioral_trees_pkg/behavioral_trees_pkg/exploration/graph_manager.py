@@ -360,6 +360,11 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
     def setup(self, **kwargs):
         self.node = kwargs.get('node')
         self.tf_listener = TransformListener(self.tf_buffer, self.node)
+
+        if self.node:
+            self.marker_pub = self.node.create_publisher(MarkerArray, '/local_exploration_graph', 10)
+        return True
+
         return True
 
     def update(self):
@@ -435,6 +440,8 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
         pose.pose.position.y = best_zone_graph[best_node]['y']
         self.blackboard.set(BlackboardKeys.CURRENT_ZONE_POSE.value, pose)
 
+        publish_graph_state(self.node, getattr(self, 'local_exploration_graph', None), best_zone_graph, set(), best_node)
+
         self.blackboard.set(BlackboardKeys.ZONE_SEARCH_INIT.value, True)
         return py_trees.common.Status.SUCCESS
 
@@ -454,6 +461,11 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
         self.blackboard.register_key(key=BlackboardKeys.ZONE_SEARCH_INIT.value, access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.CURRENT_ZONE_POSE.value, access=py_trees.common.Access.WRITE)
 
+    def setup(self, **kwargs):
+        self.node = kwargs.get('node')
+        if self.node:
+            self.marker_pub = self.node.create_publisher(MarkerArray, '/local_exploration_graph', 10)
+        return True
 
     def update(self):
         zone_name = self.blackboard.get("active_zone_name")
@@ -501,6 +513,8 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
         pose.pose.position.x = current_graph[next_id]['x']
         pose.pose.position.y = current_graph[next_id]['y']
         self.blackboard.set(BlackboardKeys.CURRENT_ZONE_POSE.value, pose)
+
+        publish_graph_state(self.node, getattr(self, 'local_exploration_graph', None), current_graph, visited, current_id)
         
         return py_trees.common.Status.SUCCESS
 
