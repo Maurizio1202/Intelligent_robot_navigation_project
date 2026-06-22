@@ -24,3 +24,5 @@ class BlackboardKeys(Enum):
 
     # — Stati di transizione —
     LOCAL_EXPLORATION_PENDING = "local_exploration_pending" # bool: True se dobbiamo fare la mini-esplorazione
+    ZONE_SEARCH_INIT          = "zone_search_init"          
+    CURRENT_ZONE_POSE         = "current_zone_pose"
