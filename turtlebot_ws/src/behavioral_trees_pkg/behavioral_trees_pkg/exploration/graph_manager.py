@@ -98,7 +98,7 @@ def publish_graph_state(node, marker_pub, global_graph, visited, current_id):
     marker_pub.publish(marker_array)
 
 class InitGraphExploration(py_trees.behaviour.Behaviour):
-    def __init__(self, name="Inizializza_Grafo", file_g1="graph1.yaml", file_g2="graph2.yaml", **kwargs):
+    def __init__(self, name="Inizializza_Grafo", file_g1="graphs/graph1.yaml", file_g2="graphs/graph2.yaml", **kwargs):
         super().__init__(name)
         self.file_g1 = file_g1
         self.file_g2 = file_g2
@@ -379,7 +379,7 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
         # 1. Carica i 5 file di zona
         zone_data_dict = {}
         for i in range(1, 6):
-            filename = f"zona{i}.yaml"
+            filename = f"graphs/area{i}.yaml"
             try:
                 import yaml
                 with open(filename, 'r') as fz:
@@ -387,7 +387,7 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
                     # Gestisce eventuale mancanza del centro mettendo un default
                     if 'center' not in data:
                         data['center'] = {'x': 0.0, 'y': 0.0} 
-                    zone_data_dict[f"zona{i}"] = data
+                    zone_data_dict[f"area{i}"] = data
             except Exception as e:
                 self.logger.debug(f"File {filename} non trovato, salto.")
 
