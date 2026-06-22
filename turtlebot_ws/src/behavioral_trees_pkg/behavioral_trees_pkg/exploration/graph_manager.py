@@ -444,6 +444,16 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         # Registriamo l'accesso in lettura all'ultima posa nota del target
         self.blackboard.register_key(key=BlackboardKeys.TARGET_POSE.value, access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key="active_zone_name", access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key="active_zone_visited", access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key="active_zone_visited", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key="current_zone_node_id", access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key="current_zone_node_id", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key="zone_data", access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.ZONE_SEARCH_INIT.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.CURRENT_ZONE_POSE.value, access=py_trees.common.Access.WRITE)
+
 
     def update(self):
         zone_name = self.blackboard.get("active_zone_name")
