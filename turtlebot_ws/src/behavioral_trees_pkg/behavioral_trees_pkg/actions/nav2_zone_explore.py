@@ -5,6 +5,7 @@ import rclpy
 import py_trees
 from nav2_msgs.action import NavigateToPose
 from geometry_msgs.msg import PoseStamped
+from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
 
 from behavioral_trees_pkg.actions.action_client_interface import ActionClientInterface
@@ -24,6 +25,11 @@ class Nav2ZoneExplore(ActionClientInterface):
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(key=self.pose_key, access=py_trees.common.Access.READ)
         self.blackboard.register_key(key="current_zone_node_id", access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=BlackboardKeys.GLOBAL_COSTMAP.value, access=py_trees.common.Access.READ)
+
+        self.tf_buffer = Buffer()
+        self.tf_listener = None
+        self.current_target_node = None
     
     def setup(self, **kwargs):
         super().setup(**kwargs)
