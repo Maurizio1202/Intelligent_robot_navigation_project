@@ -15,11 +15,13 @@ def build_global_exploration_tree() -> py_trees.behaviour.Behaviour:
     # Usiamo memory=True sulla radice. Questo garantisce che il nodo di inizializzazione
     # venga eseguito una sola volta all'avvio. Una volta restituito SUCCESS, l'albero
     # passerà al ramo di navigazione e non tornerà più a reinizializzare il grafo.
-    exploration_root = Sequence(name="Esplorazione_Grafo_Root", memory=True)
+    exploration_root = Sequence(name="Esplorazione_Grafo_Root", memory=False)
     
     # 1. Nodo di Inizializzazione (Aggancio al grafo)
-    # Carica graph.yaml, trova il nodo più vicino a INITIAL_ROBOT_POSE e lo mette in CURRENT_EXPLORATION_POSE
-    init_graph = InitGraphExploration(name="Inizializza_e_Aggancia_Grafo", filepath="graph.yaml")
+    # Carica graph.yaml, trova il nodo più vicino a INITIAL_ROBOT_POSE e lo mette in ACTIVE_NAV_GOAL
+    init_graph = InitGraphExploration(name="Inizializza_e_Aggancia_Grafo",
+                                      file_g1="graphs/graph1.yaml", 
+                                      file_g2="graphs/graph2.yaml")
     
     # 2. Loop continuo di navigazione ed estrazione dei nodi
     # Usiamo memory=False. Quando Nav2 arriva a destinazione (SUCCESS) e il gestore estrae il 
@@ -29,7 +31,7 @@ def build_global_exploration_tree() -> py_trees.behaviour.Behaviour:
     # Il robot si muove verso la posa attualmente impostata sulla Blackboard
     nav_action = Nav2Explore(
         name="Naviga_a_Nodo_Corrente", 
-        pose_key=BlackboardKeys.CURRENT_EXPLORATION_POSE.value
+        pose_key=BlackboardKeys.ACTIVE_NAV_GOAL.value
     )
     
     # Una volta arrivati al nodo, calcola il prossimo arco da percorrere e aggiorna la posa obiettivo

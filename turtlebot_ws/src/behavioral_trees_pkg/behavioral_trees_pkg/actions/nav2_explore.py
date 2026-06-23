@@ -18,7 +18,7 @@ class Nav2Explore(ActionClientInterface):
     Esegue una validazione CONTINUA sulla Costmap Globale: se durante il viaggio 
     il nodo diventa ostruito, abortisce l'azione per passare al successivo.
     """
-    def __init__(self, name="Naviga_Esplorazione", pose_key=BlackboardKeys.CURRENT_EXPLORATION_POSE.value):
+    def __init__(self, name="Naviga_Esplorazione", pose_key=BlackboardKeys.ACTIVE_NAV_GOAL.value):
         super().__init__(name, NavigateToPose, '/navigate_to_pose')
         
         self.pose_key = pose_key
