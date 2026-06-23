@@ -9,6 +9,8 @@ from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
 import tf2_geometry_msgs
 
+from nav2_msgs.srv import ClearEntireCostmap
+
 from behavioral_trees_pkg.actions.action_client_interface import ActionClientInterface
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
@@ -31,6 +33,8 @@ class Nav2Explore(ActionClientInterface):
         self.tf_listener = None
         self.current_target_node = None
 
+        self.cec_client = self.node.create_client(ClearEntireCostmap, 'global_costmap/clear_entirely_global_costmap')
+
     def setup(self, **kwargs):
         super().setup(**kwargs)
         self.tf_listener = TransformListener(self.tf_buffer, self.node)
@@ -41,6 +45,12 @@ class Nav2Explore(ActionClientInterface):
         node_id = self.blackboard.get("current_graph_node_id")
 
         if self.current_target_node != node_id:
+            req = ClearEntireCostmap.Request()
+            if self.cec_client.wait_for_service(timeout_sec=1.0):
+                self.logger.info(f"[{self.name}] Richiesta di pulizia della Costmap Globale inviata per il nodo {node_id}.")
+                self.future = self.cec_client.call_async(req)
+            else:
+                self.logger.error(f"[{self.name}] 🛑 Servizio di pulizia della Costmap Globale non disponibile per il nodo {node_id}.")
             self.current_target_node = node_id
 
         # --- VALIDAZIONE CONTINUA RUNTIME ---
