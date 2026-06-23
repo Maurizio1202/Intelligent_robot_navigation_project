@@ -33,11 +33,10 @@ class Nav2Explore(ActionClientInterface):
         self.tf_listener = None
         self.current_target_node = None
 
-        self.cec_client = self.node.create_client(ClearEntireCostmap, '/global_costmap/clear_entirely_global_costmap')
-
     def setup(self, **kwargs):
         super().setup(**kwargs)
         self.tf_listener = TransformListener(self.tf_buffer, self.node)
+        self.cec_client = self.node.create_client(ClearEntireCostmap, '/global_costmap/clear_entirely_global_costmap')
         return True
 
     def update(self) -> py_trees.common.Status:
