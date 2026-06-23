@@ -9,6 +9,8 @@ from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
 import tf2_geometry_msgs
 
+from nav2_msgs.srv import ClearEntireCostmap
+
 from behavioral_trees_pkg.actions.action_client_interface import ActionClientInterface
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
@@ -18,7 +20,7 @@ class Nav2Explore(ActionClientInterface):
     Esegue una validazione CONTINUA sulla Costmap Globale: se durante il viaggio 
     il nodo diventa ostruito, abortisce l'azione per passare al successivo.
     """
-    def __init__(self, name="Naviga_Esplorazione", pose_key=BlackboardKeys.CURRENT_EXPLORATION_POSE.value):
+    def __init__(self, name="Naviga_Esplorazione", pose_key=BlackboardKeys.ACTIVE_NAV_GOAL.value):
         super().__init__(name, NavigateToPose, '/navigate_to_pose')
         
         self.pose_key = pose_key
@@ -34,6 +36,7 @@ class Nav2Explore(ActionClientInterface):
     def setup(self, **kwargs):
         super().setup(**kwargs)
         self.tf_listener = TransformListener(self.tf_buffer, self.node)
+        self.cec_client = self.node.create_client(ClearEntireCostmap, '/global_costmap/clear_entirely_global_costmap')
         return True
 
     def update(self) -> py_trees.common.Status:
@@ -41,6 +44,12 @@ class Nav2Explore(ActionClientInterface):
         node_id = self.blackboard.get("current_graph_node_id")
 
         if self.current_target_node != node_id:
+            req = ClearEntireCostmap.Request()
+            if self.cec_client.wait_for_service(timeout_sec=1.0):
+                self.logger.info(f"[{self.name}] Richiesta di pulizia della Costmap Globale inviata per il nodo {node_id}.")
+                self.future = self.cec_client.call_async(req)
+            else:
+                self.logger.error(f"[{self.name}] 🛑 Servizio di pulizia della Costmap Globale non disponibile per il nodo {node_id}.")
             self.current_target_node = node_id
 
         # --- VALIDAZIONE CONTINUA RUNTIME ---
@@ -56,53 +65,6 @@ class Nav2Explore(ActionClientInterface):
 
         # Se il nodo è sicuro (o lo è ancora), procediamo con la navigazione standard
         return super().update()
-
-    def _is_target_safe_on_costmap(self, target_pose: PoseStamped) -> bool:
-        """Controlla se il nodo target cade sopra un ostacolo sulla Costmap."""
-        costmap_key = BlackboardKeys.GLOBAL_COSTMAP.value
-        
-        if not self.blackboard.exists(costmap_key):
-            return True
-            
-        costmap = self.blackboard.get(costmap_key)
-        if costmap is None:
-            return True
-
-        try:
-            target_pose_copy = PoseStamped()
-            target_pose_copy.header.frame_id = target_pose.header.frame_id
-            target_pose_copy.pose = target_pose.pose
-            
-            if self.node is not None:
-                target_pose_copy.header.stamp = self.node.get_clock().now().to_msg()
-
-            target_frame = costmap.header.frame_id
-            pose_in_costmap = self.tf_buffer.transform(target_pose_copy, target_frame)
-            cx = pose_in_costmap.pose.position.x
-            cy = pose_in_costmap.pose.position.y
-        except Exception:
-            # Il blocco try-except evita il crash al primo tick se il TF non è pronto
-            return True 
-
-        info = costmap.info
-        origin_x = info.origin.position.x
-        origin_y = info.origin.position.y
-        res = info.resolution
-
-        grid_x = int((cx - origin_x) / res)
-        grid_y = int((cy - origin_y) / res)
-
-        if grid_x < 0 or grid_x >= info.width or grid_y < 0 or grid_y >= info.height:
-            return True
-
-        idx = grid_y * info.width + grid_x
-        cost = costmap.data[idx]
-        
-        # Ostacolo letale o spazio sconosciuto bloccano il nodo
-        if cost == -1 or cost >= 90:
-            return False
-
-        return True
 
     def _generate_goal_msg(self):
         target_pose = self.blackboard.get(self.pose_key)

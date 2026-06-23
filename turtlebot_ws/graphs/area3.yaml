@@ -1,0 +1,130 @@
+center:
+  x: 27.36693572998047
+  y: -5.392127990722656
+graph:
+  n31:
+    predecessors:
+    - n32
+    - n44
+    successors:
+    - n32
+    - n44
+    x: 19.63827133178711
+    y: -0.4671652615070343
+  n32:
+    predecessors:
+    - n31
+    - n33
+    successors:
+    - n31
+    - n33
+    x: 18.454519271850586
+    y: -3.4308273792266846
+  n33:
+    predecessors:
+    - n32
+    - n34
+    successors:
+    - n32
+    - n34
+    x: 18.418100357055664
+    y: -7.427203178405762
+  n34:
+    predecessors:
+    - n33
+    - n35
+    successors:
+    - n33
+    - n35
+    x: 19.637393951416016
+    y: -10.006178855895996
+  n35:
+    predecessors:
+    - n34
+    - n37
+    successors:
+    - n34
+    - n37
+    x: 24.390840530395508
+    y: -10.426859855651855
+  n36:
+    predecessors:
+    - n37
+    - n38
+    successors:
+    - n37
+    - n38
+    x: 29.939495086669922
+    y: -10.3215913772583
+  n37:
+    predecessors:
+    - n35
+    - n36
+    successors:
+    - n35
+    - n36
+    x: 27.50587272644043
+    y: -10.001596450805664
+  n38:
+    predecessors:
+    - n36
+    - n39
+    successors:
+    - n36
+    - n39
+    x: 35.551204681396484
+    y: -10.567883491516113
+  n39:
+    predecessors:
+    - n38
+    - n40
+    successors:
+    - n38
+    - n40
+    x: 36.668006896972656
+    y: -7.531118869781494
+  n40:
+    predecessors:
+    - n39
+    - n41
+    successors:
+    - n39
+    - n41
+    x: 36.82283020019531
+    y: -4.030961990356445
+  n41:
+    predecessors:
+    - n40
+    - n42
+    successors:
+    - n40
+    - n42
+    x: 35.35434341430664
+    y: -0.7395618557929993
+  n42:
+    predecessors:
+    - n41
+    - n43
+    successors:
+    - n41
+    - n43
+    x: 31.50213623046875
+    y: -0.5691673755645752
+  n43:
+    predecessors:
+    - n42
+    - n44
+    successors:
+    - n42
+    - n44
+    x: 27.558212280273438
+    y: -0.8856961131095886
+  n44:
+    predecessors:
+    - n43
+    - n31
+    successors:
+    - n43
+    - n31
+    x: 23.93160629272461
+    y: -0.3745802044868469

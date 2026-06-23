@@ -4,6 +4,9 @@
 import py_trees
 from rclpy.action import ActionClient
 from action_msgs.msg import GoalStatus
+from geometry_msgs.msg import PoseStamped
+
+from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
 class ActionClientInterface(py_trees.behaviour.Behaviour):
     """
@@ -111,3 +114,50 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         Deve ritornare un oggetto Action.Goal oppure None.
         """
         raise NotImplementedError(f"[{self.name}] Implementa _generate_goal_msg()!")
+    
+    def _is_target_safe_on_costmap(self, target_pose: PoseStamped) -> bool:
+        """Controlla se il nodo target cade sopra un ostacolo sulla Costmap."""
+        costmap_key = BlackboardKeys.GLOBAL_COSTMAP.value
+        
+        if not self.blackboard.exists(costmap_key):
+            return True
+            
+        costmap = self.blackboard.get(costmap_key)
+        if costmap is None:
+            return True
+
+        try:
+            target_pose_copy = PoseStamped()
+            target_pose_copy.header.frame_id = target_pose.header.frame_id
+            target_pose_copy.pose = target_pose.pose
+            
+            if self.node is not None:
+                target_pose_copy.header.stamp = self.node.get_clock().now().to_msg()
+
+            target_frame = costmap.header.frame_id
+            pose_in_costmap = self.tf_buffer.transform(target_pose_copy, target_frame)
+            cx = pose_in_costmap.pose.position.x
+            cy = pose_in_costmap.pose.position.y
+        except Exception:
+            # Il blocco try-except evita il crash al primo tick se il TF non è pronto
+            return True 
+
+        info = costmap.info
+        origin_x = info.origin.position.x
+        origin_y = info.origin.position.y
+        res = info.resolution
+
+        grid_x = int((cx - origin_x) / res)
+        grid_y = int((cy - origin_y) / res)
+
+        if grid_x < 0 or grid_x >= info.width or grid_y < 0 or grid_y >= info.height:
+            return True
+
+        idx = grid_y * info.width + grid_x
+        cost = costmap.data[idx]
+        
+        # Ostacolo letale o spazio sconosciuto bloccano il nodo
+        if cost == -1 or cost >= 90:
+            return False
+
+        return True

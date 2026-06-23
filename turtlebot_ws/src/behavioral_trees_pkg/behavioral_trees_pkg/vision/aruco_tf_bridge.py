@@ -16,6 +16,8 @@ import tf2_geometry_msgs
 
 from behavioral_trees_pkg.vision.target_tracker import TargetTracker
 
+TARGET_ID = 0
+
 class TargetDetector(Node):
     def __init__(self):
         super().__init__('target_detector')
@@ -116,7 +118,7 @@ class TargetDetector(Node):
         # ==========================================
         # CASO A: TARGET VISIBILE
         # ==========================================
-        if ids is not None and len(ids) > 0:
+        if ids is not None and TARGET_ID in ids:
             cv2.aruco.drawDetectedMarkers(cv_image, corners, ids)
             
             c = corners[0][0]
@@ -146,6 +148,7 @@ class TargetDetector(Node):
 
                     # 2. Esegui Filtro Kalman
                     pred_x, pred_y = self.tracker.update(raw_x, raw_y, current_time_sec)
+                    vx, vy = self.tracker.get_velocity()
                     
                     self.last_filtered_x = pred_x
                     self.last_filtered_y = pred_y
@@ -159,7 +162,7 @@ class TargetDetector(Node):
                     
                     # 3. Pubblica il Marker VERDE (Dato Filtrato)
                     self._publish_marker(pred_x, pred_y, 1, 0.0, 1.0, 0.0, current_time.to_msg())
-                    self._publish_global_pose(pred_x, pred_y, current_time)
+                    self._publish_global_pose(pred_x, pred_y, current_time, vx, vy)
 
                 except TransformException:
                     pass
@@ -175,6 +178,7 @@ class TargetDetector(Node):
 
             if self.target_state == "OCCLUDED":
                 elapsed = current_time_sec - self.occlusion_start_time
+                vx, vy = self.tracker.get_velocity()
                 
                 if elapsed < self.MAX_OCCLUSION_TIME:
                     is_target_active = True 
@@ -182,16 +186,16 @@ class TargetDetector(Node):
                     if elapsed <= self.PREDICTION_DELAY:
                         if self.last_filtered_x is not None and self.last_filtered_y is not None:
                             self.get_logger().info(f"⏳ Attesa ({elapsed:.1f}s/{self.PREDICTION_DELAY}s). Nav2 continua sull'ultimo punto noto.")
-                            self._publish_global_pose(self.last_filtered_x, self.last_filtered_y, current_time)
+                            self._publish_global_pose(self.last_filtered_x, self.last_filtered_y, current_time, vx, vy)
                             self._publish_marker(self.last_filtered_x, self.last_filtered_y, 1, 1.0, 1.0, 0.0, current_time.to_msg())
                     else:
                         pred_pos = self.tracker.predict(current_time_sec)
                         if pred_pos:
                             pred_x, pred_y = pred_pos
-                            self.get_logger().info(f"👻 Fantasma libero: X={pred_x:.2f}, Y={pred_y:.2f}")
+                            self.get_logger().info(f"👻 Fantasma libero: X={pred_x:.2f}, Y={pred_y:.2f} | Vel vettoriale: Vx={vx:.2f}, Vy={vy:.2f}")
                             # Pubblica Marker GIALLO (Predizione validata/fermata)
                             self._publish_marker(pred_x, pred_y, 1, 1.0, 1.0, 0.0, current_time.to_msg())
-                            self._publish_global_pose(pred_x, pred_y, current_time)
+                            self._publish_global_pose(pred_x, pred_y, current_time, vx, vy)
                 else:
                     self.get_logger().error("❌ Target perso definitivamente. Ritorno all'esplorazione.")
                     self.tracker.reset()
@@ -206,13 +210,24 @@ class TargetDetector(Node):
         cv2.imshow("TurtleBot 4 Camera View", cv_image)
         cv2.waitKey(1)
 
-    def _publish_global_pose(self, x, y, current_time):
+    def _publish_global_pose(self, x, y, current_time, vx=0.0, vy=0.0):
         pose = PoseStamped()
         pose.header.frame_id = 'map'
         pose.header.stamp = current_time.to_msg()
-        pose.pose.position.x = x
-        pose.pose.position.y = y
-        pose.pose.orientation.w = 1.0
+        pose.pose.position.x = float(x)
+        pose.pose.position.y = float(y)
+        pose.pose.position.z = 0.0
+        
+        # Trasformiamo il vettore di velocità in un angolo Yaw
+        # Se il target è fermo (vx=0, vy=0), manteniamo l'angolo 0.
+        yaw = math.atan2(vy, vx) if (vx != 0 or vy != 0) else 0.0
+        
+        # Conversione rapida Yaw -> Quaternione
+        pose.pose.orientation.x = 0.0
+        pose.pose.orientation.y = 0.0
+        pose.pose.orientation.z = math.sin(yaw / 2.0)
+        pose.pose.orientation.w = math.cos(yaw / 2.0)
+        
         self.pose_pub.publish(pose)
 
 def main(args=None):

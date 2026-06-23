@@ -1,0 +1,130 @@
+center:
+  x: 7.261469841003418
+  y: -4.969995975494385
+graph:
+  n16:
+    predecessors:
+    - n17
+    - n29
+    successors:
+    - n17
+    - n29
+    x: -0.8720459938049316
+    y: -0.051121558994054794
+  n17:
+    predecessors:
+    - n16
+    - n18
+    successors:
+    - n16
+    - n18
+    x: -1.788019061088562
+    y: -3.307189702987671
+  n18:
+    predecessors:
+    - n17
+    - n19
+    successors:
+    - n17
+    - n19
+    x: -2.1653494834899902
+    y: -7.078065872192383
+  n19:
+    predecessors:
+    - n18
+    - n20
+    successors:
+    - n18
+    - n20
+    x: -1.30864417552948
+    y: -9.921565055847168
+  n20:
+    predecessors:
+    - n19
+    - n21
+    successors:
+    - n19
+    - n21
+    x: 2.8485002517700195
+    y: -9.54432487487793
+  n21:
+    predecessors:
+    - n20
+    - n22
+    successors:
+    - n20
+    - n22
+    x: 6.685232162475586
+    y: -10.064733505249023
+  n22:
+    predecessors:
+    - n21
+    - n23
+    successors:
+    - n21
+    - n23
+    x: 10.629157066345215
+    y: -9.748207092285156
+  n23:
+    predecessors:
+    - n22
+    - n24
+    successors:
+    - n22
+    - n24
+    x: 14.770817756652832
+    y: -9.72098159790039
+  n24:
+    predecessors:
+    - n23
+    - n25
+    successors:
+    - n23
+    - n25
+    x: 16.133724212646484
+    y: -7.466644763946533
+  n25:
+    predecessors:
+    - n24
+    - n26
+    successors:
+    - n24
+    - n26
+    x: 16.529632568359375
+    y: -3.275751829147339
+  n26:
+    predecessors:
+    - n25
+    - n27
+    successors:
+    - n25
+    - n27
+    x: 15.265069961547852
+    y: -0.13365161418914795
+  n27:
+    predecessors:
+    - n26
+    - n28
+    successors:
+    - n28
+    - n26
+    x: 11.266585350036621
+    y: -0.09706662595272064
+  n28:
+    predecessors:
+    - n27
+    - n29
+    successors:
+    - n27
+    - n29
+    x: 7.33504581451416
+    y: -0.1335841715335846
+  n29:
+    predecessors:
+    - n28
+    - n16
+    successors:
+    - n28
+    - n16
+    x: 2.986360788345337
+    y: -0.081508569419384

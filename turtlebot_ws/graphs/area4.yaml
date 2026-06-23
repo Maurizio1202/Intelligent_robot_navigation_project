@@ -1,0 +1,130 @@
+center:
+  x: 48.11817169189453
+  y: -6.276154041290283
+graph:
+  n46:
+    predecessors:
+    - n47
+    - n59
+    successors:
+    - n47
+    - n59
+    x: 39.95409393310547
+    y: -1.0371218919754028
+  n47:
+    predecessors:
+    - n46
+    - n48
+    successors:
+    - n46
+    - n48
+    x: 39.203922271728516
+    y: -4.108064651489258
+  n48:
+    predecessors:
+    - n47
+    - n49
+    successors:
+    - n47
+    - n49
+    x: 39.17905044555664
+    y: -7.756869792938232
+  n49:
+    predecessors:
+    - n48
+    - n50
+    successors:
+    - n48
+    - n50
+    x: 39.75883102416992
+    y: -10.852527618408203
+  n50:
+    predecessors:
+    - n49
+    - n51
+    successors:
+    - n49
+    - n51
+    x: 43.8583984375
+    y: -10.76097583770752
+  n51:
+    predecessors:
+    - n50
+    - n52
+    successors:
+    - n50
+    - n52
+    x: 47.7590446472168
+    y: -11.308734893798828
+  n52:
+    predecessors:
+    - n51
+    - n53
+    successors:
+    - n51
+    - n53
+    x: 51.5640983581543
+    y: -10.931262969970703
+  n53:
+    predecessors:
+    - n52
+    - n54
+    successors:
+    - n52
+    - n54
+    x: 56.260231018066406
+    y: -11.241320610046387
+  n54:
+    predecessors:
+    - n53
+    - n55
+    successors:
+    - n53
+    - n55
+    x: 57.9671630859375
+    y: -8.144475936889648
+  n55:
+    predecessors:
+    - n54
+    - n56
+    successors:
+    - n54
+    - n56
+    x: 58.20996856689453
+    y: -4.198309898376465
+  n56:
+    predecessors:
+    - n55
+    - n57
+    successors:
+    - n55
+    - n57
+    x: 56.58119201660156
+    y: -1.6702533960342407
+  n57:
+    predecessors:
+    - n56
+    - n58
+    successors:
+    - n56
+    - n58
+    x: 52.084922790527344
+    y: -1.4713703393936157
+  n58:
+    predecessors:
+    - n57
+    - n59
+    successors:
+    - n57
+    - n59
+    x: 48.631038665771484
+    y: -1.6255964040756226
+  n59:
+    predecessors:
+    - n58
+    - n46
+    successors:
+    - n58
+    - n46
+    x: 44.59564971923828
+    y: -1.037764072418213

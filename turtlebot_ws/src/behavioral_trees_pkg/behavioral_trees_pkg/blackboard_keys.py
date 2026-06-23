@@ -16,8 +16,14 @@ class BlackboardKeys(Enum):
     INITIAL_ROBOT_POSE  = "initial_robot_pose"    # PoseStamped: posa iniziale del robot in frame 'map'
     
     # — Ambiente —
-    GLOBAL_COSTMAP       = "global_costmap"         # OccupancyGrid: mappa ostacoli a corto raggio
+    GLOBAL_COSTMAP      = "global_costmap"        # OccupancyGrid: mappa ostacoli a corto raggio
     
-    # — Esplorazione —
+    # — Esplorazione (Legacy/Waypoints se ancora usati) —
     EXPLORATION_WAYPOINTS = "exploration_waypoints"
-    CURRENT_EXPLORATION_POSE = "current_exploration_pose"
+
+    # — Navigazione Unificata —
+    # Sostituisce sia CURRENT_EXPLORATION_POSE che CURRENT_ZONE_POSE
+    ACTIVE_NAV_GOAL     = "active_nav_goal"       # PoseStamped: prossimo goal per Nav2 (Globale o Zona)
+
+    # — Stati di transizione —
+    LOCAL_EXPLORATION_PENDING = "local_exploration_pending" # bool: True se dobbiamo fare la mini-esplorazione

@@ -9,20 +9,24 @@ from py_trees.decorators import EternalGuard
 
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 from behavioral_trees_pkg.trees.sensors_tree import build_sensors_tree
-from behavioral_trees_pkg.trees.exploration_tree import build_exploration_tree
+from behavioral_trees_pkg.trees.global_exploration_tree import build_global_exploration_tree
 from behavioral_trees_pkg.trees.tracking_tree import build_tracking_tree
-
+from behavioral_trees_pkg.trees.local_exploration_tree import build_local_exploration_tree
 
 # ── Funzioni di guardia ────────────────────────────────────────────────────
 
-def target_is_detected(blackboard: py_trees.blackboard.Blackboard) -> bool:
-    """Lascia passare il tick solo se il target è visibile."""
+def condition_tracking(blackboard: py_trees.blackboard.Blackboard) -> bool:
     return blackboard.get(BlackboardKeys.TARGET_DETECTED.value) is True
 
+def condition_local_exploration(blackboard: py_trees.blackboard.Blackboard) -> bool:
+    # Target NON visibile, MA veniamo da un inseguimento
+    return (blackboard.get(BlackboardKeys.TARGET_DETECTED.value) is not True and
+            blackboard.get(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value) is True)
 
-def target_is_not_detected(blackboard: py_trees.blackboard.Blackboard) -> bool:
-    """Lascia passare il tick solo se il target NON è visibile."""
-    return blackboard.get(BlackboardKeys.TARGET_DETECTED.value) is not True
+def condition_global_exploration(blackboard: py_trees.blackboard.Blackboard) -> bool:
+    # Target NON visibile e NON veniamo da un inseguimento
+    return (blackboard.get(BlackboardKeys.TARGET_DETECTED.value) is not True and
+            blackboard.get(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value) is not True)
 
 
 # ── Costruzione albero ─────────────────────────────────────────────────────
@@ -41,33 +45,47 @@ def create_root() -> py_trees.behaviour.Behaviour:
         │
         │   Tick ad ogni ciclo, in ordine di priorità:
         │
-        ├── Guardiano_Inseguimento  [EternalGuard]   ALTA priorità
+        ├── Guardiano_Inseguimento       [EternalGuard]   ALTA priorità
         │       condizione: TARGET_DETECTED == True
-        │       └── Inseguimento_Attivo [Sequence]
-        │               ├── Target_Visibile?         (ridondante ma esplicito)
-        │               └── Nav2NavigateToPose        (goal con offset + replan)
+        │       └── Inseguimento_Attivo  [Sequence, memory=False]
+        │               ├── Target_Visibile?
+        │               ├── Set_Flag_Mini_Esplorazione (LOCAL_EXPLORATION_PENDING = True)
+        │               └── Nav2_Follow_Target
         │
-        └── Guardiano_Esplorazione  [EternalGuard]   BASSA priorità
-                condizione: TARGET_DETECTED != True
-                └── exploration_branch               (mockup → Kalman in seguito)
+        ├── Guardiano_Mini_Esplorazione  [EternalGuard]   MEDIA priorità
+        │       condizione: TARGET_DETECTED == False AND LOCAL_EXPLORATION_PENDING == True
+        │       └── Mini_Esplorazione_Locale [Sequence, memory=True]
+        │               ├── Mockup_Esplorazione_Zonale_5s (Timer)
+        │               └── Reset_Flag_Mini_Esplorazione (LOCAL_EXPLORATION_PENDING = False)
+        │
+        └── Guardiano_Esplorazione_Globale [EternalGuard] BASSA priorità
+                condizione: TARGET_DETECTED == False AND LOCAL_EXPLORATION_PENDING == False
+                └── Esplorazione_Grafo_Root [Sequence, memory=True]
 
     Flusso per stato:
-      TARGET_DETECTED = False → Guardiano_Inseguimento blocca → FAILURE
-                                Selector tenta Guardiano_Esplorazione → passa → RUNNING
-      TARGET_DETECTED = True  → Guardiano_Inseguimento passa → Inseguimento RUNNING
-                                Selector si ferma qui, Esplorazione non viene toccata
-      Occlusione (True→False) → Guardiano_Inseguimento blocca, terminate() su Nav2
-                                robot fermo un tick, poi Esplorazione riparte
+      1. Target Visibile (Inseguimento o predizione Kalman attiva nel nodo di visione):
+         - TARGET_DETECTED = True.
+         - Guardiano_Inseguimento fa passare il tick → Inseguimento RUNNING.
+         - Viene scritto sulla BB il flag LOCAL_EXPLORATION_PENDING = True.
+         - Il Selector si ferma qui; gli altri rami non vengono toccati.
+
+      2. Target Perso (scaduto il timeout del filtro di Kalman nel nodo di visione):
+         - TARGET_DETECTED diventa False, ma LOCAL_EXPLORATION_PENDING è rimasto True.
+         - Ramo 1 fallisce. Il Selector valuta il Ramo 2.
+         - Guardiano_Mini_Esplorazione fa passare il tick → Mini_Esplorazione_Locale RUNNING.
+         - Il robot esegue il mockup dell'esplorazione locale (attesa temporizzata).
+
+      3. Fine Mini-Esplorazione (senza aver ritrovato il target):
+         - Il timer scade (SUCCESS), la sequenza esegue il reset del flag sulla BB 
+           (LOCAL_EXPLORATION_PENDING = False).
+         - Al tick successivo, sia il Ramo 1 che il Ramo 2 falliscono.
+         - Il Selector attiva il Ramo 3 → Guardiano_Esplorazione_Globale passa → Esplorazione riparte.
+
+      4. Rilevamento Target durante l'Esplorazione (Locale o Globale):
+         - Appena TARGET_DETECTED torna True, la natura reattiva del Selector (memory=False) 
+           interrompe immediatamente qualsiasi esplorazione attiva al tick successivo.
+         - Il controllo torna istantaneamente al Ramo 1 di Inseguimento.
     ──────────────────────────────────────────────────────────────────────────
-
-    Estensione futura (filtro di Kalman):
-        Aggiungere un terzo ramo tra i due esistenti:
-
-        Main_Control_Loop
-            ├── Guardiano_Inseguimento       (TARGET_DETECTED = True)
-            ├── Guardiano_Kalman_Prediction  (TARGET_DETECTED = False AND kalman_active)
-            │   └── KalmanFollowBehaviour
-            └── Guardiano_Esplorazione       (fallback finale)
     """
 
     # — Blackboard: inizializzazione stato —
@@ -77,6 +95,11 @@ def create_root() -> py_trees.behaviour.Behaviour:
         access=py_trees.common.Access.WRITE,
     )
     blackboard.set(BlackboardKeys.TARGET_DETECTED.value, False)
+
+    blackboard.register_key(
+        key=BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, 
+        access=py_trees.common.Access.WRITE)
+    blackboard.set(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, False)
 
     # — Root parallela: sensori + logica girano sempre insieme —
     root = py_trees.composites.Parallel(
@@ -93,26 +116,31 @@ def create_root() -> py_trees.behaviour.Behaviour:
         memory=False,   # CRITICO: ritenta sempre dal ramo 1 ad ogni tick
     )
 
-    # Ramo 1: Inseguimento (alta priorità)
-    # Il guardiano blocca immediatamente se TARGET_DETECTED è False,
-    # restituendo FAILURE senza nemmeno togliere il tick alla Sequence interna.
+    # Ramo 1: Inseguimento (Alta Priorità)
     guarded_tracking = EternalGuard(
         name="Guardiano_Inseguimento",
-        condition=target_is_detected,
+        condition=condition_tracking,
         blackboard_keys={BlackboardKeys.TARGET_DETECTED.value},
         child=build_tracking_tree(),
     )
 
-    # Ramo 2: Esplorazione (bassa priorità, fallback)
-    # Raggiunto solo quando il guardiano sopra blocca (target non visibile).
-    guarded_exploration = EternalGuard(
-        name="Guardiano_Esplorazione",
-        condition=target_is_not_detected,
-        blackboard_keys={BlackboardKeys.TARGET_DETECTED.value},
-        child=build_exploration_tree(),
+    # Ramo 2: Mini-Esplorazione (Media Priorità)
+    guarded_local_explo = EternalGuard(
+        name="Guardiano_Mini_Esplorazione",
+        condition=condition_local_exploration,
+        blackboard_keys={BlackboardKeys.TARGET_DETECTED.value, BlackboardKeys.LOCAL_EXPLORATION_PENDING.value},
+        child=build_local_exploration_tree(),
     )
 
-    main_control_loop.add_children([guarded_tracking, guarded_exploration])
+    # Ramo 3: Esplorazione Globale (Bassa Priorità - Fallback)
+    guarded_global_explo = EternalGuard(
+        name="Guardiano_Esplorazione_Globale",
+        condition=condition_global_exploration,
+        blackboard_keys={BlackboardKeys.TARGET_DETECTED.value, BlackboardKeys.LOCAL_EXPLORATION_PENDING.value},
+        child=build_global_exploration_tree(),
+    )
+
+    main_control_loop.add_children([guarded_tracking, guarded_local_explo, guarded_global_explo])
     # main_control_loop.add_children([guarded_tracking])
     root.add_children([sensors_branch, main_control_loop])
 
@@ -136,7 +164,7 @@ def main():
         print(py_trees.display.unicode_tree(root))
         print("---------------------------------------------\n")
 
-        tree.tick_tock(period_ms=100.0)   # 10 Hz: più reattivo ai cambi di stato
+        tree.tick_tock(period_ms=100.0)   # 10 Hz
         rclpy.spin(tree.node)
 
         # executor = MultiThreadedExecutor()
