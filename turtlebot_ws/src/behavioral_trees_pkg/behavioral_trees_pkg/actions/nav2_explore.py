@@ -57,53 +57,6 @@ class Nav2Explore(ActionClientInterface):
         # Se il nodo è sicuro (o lo è ancora), procediamo con la navigazione standard
         return super().update()
 
-    def _is_target_safe_on_costmap(self, target_pose: PoseStamped) -> bool:
-        """Controlla se il nodo target cade sopra un ostacolo sulla Costmap."""
-        costmap_key = BlackboardKeys.GLOBAL_COSTMAP.value
-        
-        if not self.blackboard.exists(costmap_key):
-            return True
-            
-        costmap = self.blackboard.get(costmap_key)
-        if costmap is None:
-            return True
-
-        try:
-            target_pose_copy = PoseStamped()
-            target_pose_copy.header.frame_id = target_pose.header.frame_id
-            target_pose_copy.pose = target_pose.pose
-            
-            if self.node is not None:
-                target_pose_copy.header.stamp = self.node.get_clock().now().to_msg()
-
-            target_frame = costmap.header.frame_id
-            pose_in_costmap = self.tf_buffer.transform(target_pose_copy, target_frame)
-            cx = pose_in_costmap.pose.position.x
-            cy = pose_in_costmap.pose.position.y
-        except Exception:
-            # Il blocco try-except evita il crash al primo tick se il TF non è pronto
-            return True 
-
-        info = costmap.info
-        origin_x = info.origin.position.x
-        origin_y = info.origin.position.y
-        res = info.resolution
-
-        grid_x = int((cx - origin_x) / res)
-        grid_y = int((cy - origin_y) / res)
-
-        if grid_x < 0 or grid_x >= info.width or grid_y < 0 or grid_y >= info.height:
-            return True
-
-        idx = grid_y * info.width + grid_x
-        cost = costmap.data[idx]
-        
-        # Ostacolo letale o spazio sconosciuto bloccano il nodo
-        if cost == -1 or cost >= 90:
-            return False
-
-        return True
-
     def _generate_goal_msg(self):
         target_pose = self.blackboard.get(self.pose_key)
         if target_pose is None:

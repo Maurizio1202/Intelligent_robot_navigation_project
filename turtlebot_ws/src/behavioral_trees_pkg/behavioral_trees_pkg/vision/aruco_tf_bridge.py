@@ -16,6 +16,8 @@ import tf2_geometry_msgs
 
 from behavioral_trees_pkg.vision.target_tracker import TargetTracker
 
+TARGET_ID = 0
+
 class TargetDetector(Node):
     def __init__(self):
         super().__init__('target_detector')
@@ -116,7 +118,7 @@ class TargetDetector(Node):
         # ==========================================
         # CASO A: TARGET VISIBILE
         # ==========================================
-        if ids is not None and len(ids) > 0:
+        if ids is not None and TARGET_ID in ids:
             cv2.aruco.drawDetectedMarkers(cv_image, corners, ids)
             
             c = corners[0][0]

@@ -469,6 +469,7 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
         self.blackboard.register_key(key="active_zone_name", access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.ACTIVE_NAV_GOAL.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key="global_exploration_initialized", access=py_trees.common.Access.WRITE)
 
     def setup(self, **kwargs):
         self.node = kwargs.get('node')

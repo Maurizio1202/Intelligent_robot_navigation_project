@@ -4,6 +4,9 @@
 import rclpy
 import py_trees
 from nav2_msgs.action import NavigateToPose
+from geometry_msgs.msg import PoseStamped
+from tf2_ros.transform_listener import TransformListener
+
 from behavioral_trees_pkg.actions.action_client_interface import ActionClientInterface
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
@@ -21,7 +24,33 @@ class Nav2ZoneExplore(ActionClientInterface):
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(key=self.pose_key, access=py_trees.common.Access.READ)
         self.blackboard.register_key(key="current_zone_node_id", access=py_trees.common.Access.READ)
+    
+    def setup(self, **kwargs):
+        super().setup(**kwargs)
+        self.tf_listener = TransformListener(self.tf_buffer, self.node)
+        return True
+    
+    def update(self) -> py_trees.common.Status:
+        target_pose = self.blackboard.get(self.pose_key)
+        node_id = self.blackboard.get("current_zone_node_id")
 
+        if self.current_target_node != node_id:
+            self.current_target_node = node_id
+
+        # --- VALIDAZIONE CONTINUA RUNTIME ---
+        # Avviene ad ogni tick! Se un ostacolo compare all'improvviso, abortisce.
+        if target_pose is not None:
+            if not self._is_target_safe_on_costmap(target_pose):
+                self.logger.error(f"[{self.name}] 🛑 Nodo {node_id} OSTRUITO DURANTE IL VIAGGIO! Salto al prossimo.")
+                
+                # Restituendo SUCCESS, interrompiamo l'azione RUNNING in corso.
+                # PyTrees chiamerà in automatico terminate() che fermerà il robot in sicurezza,
+                # permettendo alla Sequence di estrarre la coordinata successiva.
+                return py_trees.common.Status.SUCCESS
+
+        # Se il nodo è sicuro (o lo è ancora), procediamo con la navigazione standard
+        return super().update()
+    
     def _generate_goal_msg(self):
         target_pose = self.blackboard.get(self.pose_key)
         target_node = self.blackboard.get("current_zone_node_id")
