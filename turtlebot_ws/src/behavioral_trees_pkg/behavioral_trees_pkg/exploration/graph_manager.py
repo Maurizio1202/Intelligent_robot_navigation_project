@@ -101,6 +101,37 @@ def publish_graph_state(node, marker_pub, global_graph, visited, current_id):
 
     marker_pub.publish(marker_array)
 
+def get_closest_node(reference, target_graph, global_graph=None):
+    """
+    Trova il nodo più vicino in target_graph partendo da un punto di riferimento.
+    
+    :param reference: L'ID del nodo corrente (str) OPPURE una tupla di coordinate (x, y).
+    :param target_graph: Il dizionario del grafo in cui cercare.
+    :param global_graph: Il grafo globale (richiesto solo se reference è un ID str).
+    """
+    # Caso 1: È passato un ID nodo
+    if isinstance(reference, str) and global_graph is not None:
+        curr_x = global_graph[reference]['x']
+        curr_y = global_graph[reference]['y']
+        
+    # Caso 2: Sono passate direttamente le coordinate
+    elif isinstance(reference, (tuple, list)) and len(reference) == 2:
+        curr_x, curr_y = reference[0], reference[1]
+        
+    else:
+        raise ValueError("Parametro 'reference' non valido: usa una tupla (x,y) o un ID nodo valido (con global_graph).")
+        
+    closest_id = None
+    min_dist = float('inf')
+
+    for node_id, coords in target_graph.items():
+        dist = math.hypot(coords['x'] - curr_x, coords['y'] - curr_y)
+        if dist < min_dist:
+            min_dist = dist
+            closest_id = node_id
+    
+    return closest_id
+
 class InitGraphExploration(py_trees.behaviour.Behaviour):
     def __init__(self, name="Inizializza_Grafo", file_g1="graphs/graph1.yaml", file_g2="graphs/graph2.yaml", **kwargs):
         super().__init__(name)
@@ -254,7 +285,7 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
                 self.blackboard.set("visited_nodes", set())
                 self.blackboard.set("queued_path", [])
                 
-                next_id = self._get_closest_node_in_graph(current_id, _GLOBAL_GRAPH_CACHE['g2'], global_graph)
+                next_id = get_closest_node(current_id, _GLOBAL_GRAPH_CACHE['g2'], global_graph)
                 self._update_and_set_target(current_id, next_id, global_graph)
                 return py_trees.common.Status.SUCCESS
                 
@@ -264,7 +295,7 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
                 self.blackboard.set("visited_nodes", set())
                 self.blackboard.set("queued_path", [])
                 
-                next_id = self._get_closest_node_in_graph(current_id, _GLOBAL_GRAPH_CACHE['g1'], global_graph)
+                next_id = get_closest_node(current_id, _GLOBAL_GRAPH_CACHE['g1'], global_graph)
                 self._update_and_set_target(current_id, next_id, global_graph)
                 return py_trees.common.Status.SUCCESS
 
@@ -295,21 +326,6 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
             return py_trees.common.Status.SUCCESS
         
         return py_trees.common.Status.FAILURE
-
-    def _get_closest_node_in_graph(self, current_id, target_graph, global_graph):
-        curr_x = global_graph[current_id]['x']
-        curr_y = global_graph[current_id]['y']
-        
-        closest_id = None
-        min_dist = float('inf')
-
-        for node_id, coords in target_graph.items():
-            dist = math.hypot(coords['x'] - curr_x, coords['y'] - curr_y)
-            if dist < min_dist:
-                min_dist = dist
-                closest_id = node_id
-                
-        return closest_id
 
     def _update_and_set_target(self, current_id, next_id, global_graph):
         self.blackboard.set("current_graph_node_id", next_id)
@@ -369,6 +385,7 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
         self.blackboard.register_key(key="current_zone_node_id", access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.ACTIVE_NAV_GOAL.value, access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.TARGET_POSE.value,access=py_trees.common.Access.READ)
 
         self.tf_buffer = Buffer()
         self.tf_listener = None
@@ -414,11 +431,15 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
             self.blackboard.set(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, False)
             return py_trees.common.Status.FAILURE
 
+        target_pose = self.blackboard.get(BlackboardKeys.TARGET_POSE.value)
+        tx = target_pose.pose.position.x
+        ty = target_pose.pose.position.y
+
         min_center_dist = float('inf')
         best_zone = None
         for z_name, z_data in _ZONE_CACHE.items():
             cx, cy = z_data['center']['x'], z_data['center']['y']
-            dist = math.hypot(cx - rx, cy - ry)
+            dist = math.hypot(cx - tx, cy - ty)
             if dist < min_center_dist:
                 min_center_dist = dist
                 best_zone = z_name
@@ -426,13 +447,8 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
         self.logger.info(f"✅ [{self.name}] ZONA SCELTA: {best_zone}")
 
         best_zone_graph = _ZONE_CACHE[best_zone].get('graph', {})
-        min_node_dist = float('inf')
-        best_node = None
-        for n_id, coords in best_zone_graph.items():
-            dist = math.hypot(coords['x'] - rx, coords['y'] - ry)
-            if dist < min_node_dist:
-                min_node_dist = dist
-                best_node = n_id
+
+        best_node = get_closest_node((rx, ry), best_zone_graph)
 
         self.blackboard.set("active_zone_name", best_zone)
         self.blackboard.set("active_zone_visited", set())
