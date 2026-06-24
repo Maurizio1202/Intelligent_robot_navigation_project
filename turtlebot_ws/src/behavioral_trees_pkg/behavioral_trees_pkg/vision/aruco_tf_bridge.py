@@ -1,20 +1,22 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
 import rclpy
+import tf2_geometry_msgs
+import cv2
+import math
+
 from rclpy.node import Node
 from sensor_msgs.msg import CompressedImage, CameraInfo
 from std_msgs.msg import Bool
 from geometry_msgs.msg import PoseStamped
-from nav_msgs.msg import OccupancyGrid
 from visualization_msgs.msg import Marker
 from cv_bridge import CvBridge
-import cv2
-import math
-
 from tf2_ros import TransformException
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
-import tf2_geometry_msgs
-
 from behavioral_trees_pkg.vision.target_tracker import TargetTracker
+from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 
 TARGET_ID = 0
 
@@ -22,33 +24,26 @@ class TargetDetector(Node):
     def __init__(self):
         super().__init__('target_detector')
 
-        # --- PARAMETRI FISICI ---
         self.marker_size_meters = 0.18
 
         self.fx = None
         self.cx = None
         self.camera_frame_id = 'oakd_rgb_camera_optical_frame'
 
-        # --- SOTTOSCRIZIONI E PUBBLICAZIONI ---
         self.info_sub = self.create_subscription(CameraInfo, '/oakd/rgb/preview/camera_info', self.camera_info_callback, 10)
         
-        # Telecamera
-        from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
         camera_qos = QoSProfile(reliability=ReliabilityPolicy.BEST_EFFORT, history=HistoryPolicy.KEEP_LAST, depth=1)
         self.subscription = self.create_subscription(CompressedImage, '/oakd/rgb/preview/image_raw/compressed', self.image_callback, camera_qos)
 
-        # Publisher per il Behavior Tree
         self.detected_pub = self.create_publisher(Bool, '/target_detected_status', 10)
         self.pose_pub     = self.create_publisher(PoseStamped, '/target_pose_global', 10)
         
-        # Publisher per RViz2
         self.marker_pub = self.create_publisher(Marker, '/target_markers', 10)
 
         self.bridge = CvBridge()
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
-        # --- STATO E KALMAN FILTER ---
         self.tracker = TargetTracker(process_variance=0.5, measurement_variance=0.05)
         
         self.target_state = "LOST"
@@ -59,7 +54,6 @@ class TargetDetector(Node):
         self.last_filtered_x = None
         self.last_filtered_y = None
 
-        # ArUco Init
         if hasattr(cv2.aruco, 'Dictionary_get'):
             self.aruco_dict   = cv2.aruco.Dictionary_get(cv2.aruco.DICT_4X4_50)
             self.aruco_params = cv2.aruco.DetectorParameters_create()
@@ -76,7 +70,6 @@ class TargetDetector(Node):
 
 
     def _publish_marker(self, x, y, marker_id, r, g, b, stamp):
-        """Disegna una sfera su RViz2 per vedere cosa pensa il robot."""
         marker = Marker()
         marker.header.frame_id = "map"
         marker.header.stamp = stamp
@@ -115,9 +108,6 @@ class TargetDetector(Node):
         current_time_sec = current_time.nanoseconds / 1e9
         is_target_active = False 
 
-        # ==========================================
-        # CASO A: TARGET VISIBILE
-        # ==========================================
         if ids is not None and TARGET_ID in ids:
             cv2.aruco.drawDetectedMarkers(cv_image, corners, ids)
             
@@ -143,10 +133,8 @@ class TargetDetector(Node):
                     raw_x = target_global.pose.position.x
                     raw_y = target_global.pose.position.y
                     
-                    # 1. Pubblica il Marker ROSSO (Dato Grezzo)
                     self._publish_marker(raw_x, raw_y, 0, 1.0, 0.0, 0.0, target_global.header.stamp)
 
-                    # 2. Esegui Filtro Kalman
                     pred_x, pred_y = self.tracker.update(raw_x, raw_y, current_time_sec)
                     vx, vy = self.tracker.get_velocity()
                     
@@ -160,16 +148,12 @@ class TargetDetector(Node):
                     self.occlusion_start_time = None
                     is_target_active = True
                     
-                    # 3. Pubblica il Marker VERDE (Dato Filtrato)
                     self._publish_marker(pred_x, pred_y, 1, 0.0, 1.0, 0.0, current_time.to_msg())
                     self._publish_global_pose(pred_x, pred_y, current_time, vx, vy)
 
                 except TransformException:
                     pass
 
-        # ==========================================
-        # CASO B: TARGET OCCLUSO / PERSO
-        # ==========================================
         else:
             if self.target_state == "VISIBLE":
                 self.target_state = "OCCLUDED"
@@ -193,7 +177,6 @@ class TargetDetector(Node):
                         if pred_pos:
                             pred_x, pred_y = pred_pos
                             self.get_logger().info(f"👻 Fantasma libero: X={pred_x:.2f}, Y={pred_y:.2f} | Vel vettoriale: Vx={vx:.2f}, Vy={vy:.2f}")
-                            # Pubblica Marker GIALLO (Predizione validata/fermata)
                             self._publish_marker(pred_x, pred_y, 1, 1.0, 1.0, 0.0, current_time.to_msg())
                             self._publish_global_pose(pred_x, pred_y, current_time, vx, vy)
                 else:
@@ -202,7 +185,6 @@ class TargetDetector(Node):
                     self.target_state = "LOST"
                     is_target_active = False
 
-        # --- Aggiornamento Behavior Tree ---
         msg = Bool()
         msg.data = is_target_active
         self.detected_pub.publish(msg)
@@ -218,11 +200,8 @@ class TargetDetector(Node):
         pose.pose.position.y = float(y)
         pose.pose.position.z = 0.0
         
-        # Trasformiamo il vettore di velocità in un angolo Yaw
-        # Se il target è fermo (vx=0, vy=0), manteniamo l'angolo 0.
         yaw = math.atan2(vy, vx) if (vx != 0 or vy != 0) else 0.0
         
-        # Conversione rapida Yaw -> Quaternione
         pose.pose.orientation.x = 0.0
         pose.pose.orientation.y = 0.0
         pose.pose.orientation.z = math.sin(yaw / 2.0)
