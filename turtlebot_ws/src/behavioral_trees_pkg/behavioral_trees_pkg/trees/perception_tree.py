@@ -18,7 +18,7 @@ def build_perception_tree() -> py_trees.behaviour.Behaviour:
       /initialpose             → INITIAL_ROBOT_POSE (PoseWithCovarianceStamped, frame 'map')
       /global_costmap/costmap  → GLOBAL_COSTMAP     (OccupancyGrid, frame 'map')
     """
-    sensors_root = py_trees.composites.Parallel(
+    perception_root = py_trees.composites.Parallel(
         name="Perception Tree",
         policy=py_trees.common.ParallelPolicy.SuccessOnAll(synchronise=False),
     )
@@ -63,5 +63,5 @@ def build_perception_tree() -> py_trees.behaviour.Behaviour:
         clearing_policy=py_trees.common.ClearingPolicy.NEVER,
     )
 
-    sensors_root.add_children([vision_status, vision_pose, initialpose, global_costmap])
-    return sensors_root
+    perception_root.add_children([vision_status, vision_pose, initialpose, global_costmap])
+    return perception_root
