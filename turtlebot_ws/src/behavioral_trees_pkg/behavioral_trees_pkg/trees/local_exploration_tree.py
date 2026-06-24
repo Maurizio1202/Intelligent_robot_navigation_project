@@ -6,7 +6,7 @@ from py_trees.composites import Sequence
 from py_trees.behaviours import SetBlackboardVariable
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
-from behavioral_trees_pkg.exploration.graph_manager import InitLocalSearch, GetNextZoneNode
+from behavioral_trees_pkg.exploration.local_exploration import InitLocalSearch, GetNextZoneNode
 from behavioral_trees_pkg.actions.nav2_zone_explore import Nav2ZoneExplore
 
 def build_local_exploration_tree() -> py_trees.behaviour.Behaviour:

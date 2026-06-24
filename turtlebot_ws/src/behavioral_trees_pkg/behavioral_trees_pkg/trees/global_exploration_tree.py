@@ -4,7 +4,7 @@
 import py_trees
 from py_trees.composites import Sequence
 # Importiamo i nuovi comportamenti del grafo e l'azione di navigazione esistente
-from behavioral_trees_pkg.exploration.graph_manager import InitGraphExploration, GetNextGraphNode
+from behavioral_trees_pkg.exploration.global_exploration import InitGraphExploration, GetNextGraphNode
 from behavioral_trees_pkg.actions.nav2_explore import Nav2Explore
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 

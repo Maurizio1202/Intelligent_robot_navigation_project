@@ -8,10 +8,6 @@ import yaml
 import threading
 import sys
 
-# Apri RViz2. Nel pannello di sinistra, clicca su 
-# Add -> seleziona la scheda By Topic 
-# -> trova /graph_markers e aggiungi il display MarkerArray.
-
 class GraphBuilder(Node):
     def __init__(self):
         super().__init__('graph_builder')
@@ -125,7 +121,7 @@ class GraphBuilder(Node):
 
         self.marker_pub.publish(marker_array)
 
-    def save_graph(self, filename="graph.yaml"):
+    def save_graph(self, filename="graphs/graph.yaml"):
         output = {"graph": self.graph}
         with open(filename, 'w') as f:
             yaml.dump(output, f, default_flow_style=False)

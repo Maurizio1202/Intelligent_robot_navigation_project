@@ -4,7 +4,7 @@
 import math
 import rclpy
 import py_trees
-from geometry_msgs.msg import PoseStamped, Quaternion
+from geometry_msgs.msg import Quaternion
 from nav2_msgs.action import NavigateToPose
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener

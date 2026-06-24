@@ -4,7 +4,6 @@
 import rclpy
 import py_trees
 from nav2_msgs.action import NavigateToPose
-from geometry_msgs.msg import PoseStamped
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
 
