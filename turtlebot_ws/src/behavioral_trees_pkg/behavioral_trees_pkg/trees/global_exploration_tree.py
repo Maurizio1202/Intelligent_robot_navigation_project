@@ -15,7 +15,7 @@ def build_global_exploration_tree() -> py_trees.behaviour.Behaviour:
                                       file_g1="graphs/graph1.yaml", 
                                       file_g2="graphs/graph2.yaml")
     
-    navigation_loop = Sequence(name="Global Exploration Navigation Sequence", memory=False)
+    # navigation_loop = Sequence(name="Global Exploration Navigation Sequence", memory=False)
     
     nav_action = Nav2Explore(
         name="Global Exploration Navigation Node", 
@@ -24,8 +24,9 @@ def build_global_exploration_tree() -> py_trees.behaviour.Behaviour:
     
     get_next_node = GetNextGraphNode(name="Global Exploration Get Next Node")
     
-    navigation_loop.add_children([nav_action, get_next_node])
+    # navigation_loop.add_children([nav_action, get_next_node])
     
-    exploration_root.add_children([init_graph, navigation_loop])
+    # exploration_root.add_children([init_graph, navigation_loop])
     
+    exploration_root.add_children([init_graph, nav_action, get_next_node])
     return exploration_root

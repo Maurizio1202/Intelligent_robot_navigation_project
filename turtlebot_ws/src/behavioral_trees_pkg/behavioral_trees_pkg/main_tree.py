@@ -137,6 +137,8 @@ def main():
     root = create_root()
     tree = py_trees_ros.trees.BehaviourTree(root=root, unicode_tree_debug=True)
 
+    py_trees.display.render_dot_tree(root, name="turtlebot4_behavior_tree")
+
     try:
         tree.setup(timeout=15.0)
 
