@@ -18,10 +18,10 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
     def __init__(self, name="Inizializza_Ricerca_Zona"):
         super().__init__(name)
         self.blackboard = py_trees.blackboard.Client(name=self.name)
-        self.blackboard.register_key(key="active_zone_name", access=py_trees.common.Access.READ)
-        self.blackboard.register_key(key="active_zone_name", access=py_trees.common.Access.WRITE)
-        self.blackboard.register_key(key="active_zone_visited", access=py_trees.common.Access.WRITE)
-        self.blackboard.register_key(key="current_zone_node_id", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.ACTIVE_ZONE_NAME.value, access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=BlackboardKeys.ACTIVE_ZONE_NAME.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.ACTIVE_ZONE_VISITED.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.CURRENT_ZONE_NODE_ID.value, access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.ACTIVE_NAV_GOAL.value, access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.TARGET_POSE.value,access=py_trees.common.Access.READ)
@@ -37,7 +37,7 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
         return True
 
     def update(self):
-        current_zone = self.blackboard.get("active_zone_name")
+        current_zone = self.blackboard.get(BlackboardKeys.ACTIVE_ZONE_NAME.value)
         if current_zone:  
             return py_trees.common.Status.SUCCESS
 
@@ -89,9 +89,9 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
 
         best_node = get_closest_node((rx, ry), best_zone_graph)
 
-        self.blackboard.set("active_zone_name", best_zone)
-        self.blackboard.set("active_zone_visited", set())
-        self.blackboard.set("current_zone_node_id", best_node)
+        self.blackboard.set(BlackboardKeys.ACTIVE_ZONE_NAME.value, best_zone)
+        self.blackboard.set(BlackboardKeys.ACTIVE_ZONE_VISITED.value, set())
+        self.blackboard.set(BlackboardKeys.CURRENT_ZONE_NODE_ID.value, best_node)
 
         pose = PoseStamped()
         pose.header.frame_id = 'map'
@@ -116,15 +116,15 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
         super().__init__(name)
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(key=BlackboardKeys.TARGET_POSE.value, access=py_trees.common.Access.READ)
-        self.blackboard.register_key(key="active_zone_name", access=py_trees.common.Access.READ)
-        self.blackboard.register_key(key="active_zone_visited", access=py_trees.common.Access.READ)
-        self.blackboard.register_key(key="active_zone_visited", access=py_trees.common.Access.WRITE)
-        self.blackboard.register_key(key="current_zone_node_id", access=py_trees.common.Access.READ)
-        self.blackboard.register_key(key="current_zone_node_id", access=py_trees.common.Access.WRITE)
-        self.blackboard.register_key(key="active_zone_name", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.ACTIVE_ZONE_NAME.value, access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=BlackboardKeys.ACTIVE_ZONE_VISITED.value, access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=BlackboardKeys.ACTIVE_ZONE_VISITED.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.CURRENT_ZONE_NODE_ID.value, access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=BlackboardKeys.CURRENT_ZONE_NODE_ID.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.ACTIVE_ZONE_NAME.value, access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.ACTIVE_NAV_GOAL.value, access=py_trees.common.Access.WRITE)
-        self.blackboard.register_key(key="global_exploration_initialized", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value, access=py_trees.common.Access.WRITE)
 
     def setup(self, **kwargs):
         self.node = kwargs.get('node')
@@ -135,20 +135,20 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
     def _end_zone(self, status):
         """Funzione di supporto per terminare pulitamente l'esplorazione della zona"""
         self.blackboard.set(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, False)
-        self.blackboard.set("active_zone_name", "")
-        self.blackboard.set("global_exploration_initialized", False)
+        self.blackboard.set(BlackboardKeys.ACTIVE_ZONE_NAME.value, "")
+        self.blackboard.set(BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value, False)
         return status
 
     def update(self):
-        zone_name = self.blackboard.get("active_zone_name")
-        visited = self.blackboard.get("active_zone_visited")
-        current_id = self.blackboard.get("current_zone_node_id")
-        
+        zone_name = self.blackboard.get(BlackboardKeys.ACTIVE_ZONE_NAME.value)
+        visited = self.blackboard.get(BlackboardKeys.ACTIVE_ZONE_VISITED.value)
+        current_id = self.blackboard.get(BlackboardKeys.CURRENT_ZONE_NODE_ID.value)
+
         global _ZONE_CACHE
         current_graph = _ZONE_CACHE[zone_name].get('graph', {})
         
         visited.add(current_id)
-        self.blackboard.set("active_zone_visited", visited)
+        self.blackboard.set(BlackboardKeys.ACTIVE_ZONE_VISITED.value, visited)
 
         if len(visited) >= len(current_graph):
             self.logger.info(f"🏁 [{self.name}] Zona completata. Ritorno Globale.")
@@ -170,7 +170,7 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
         else:
             next_id = self._select_by_cosine_similarity(current_id, unvisited, current_graph)
 
-        self.blackboard.set("current_zone_node_id", next_id)
+        self.blackboard.set(BlackboardKeys.CURRENT_ZONE_NODE_ID.value, next_id)
         
         curr_x = current_graph[current_id]['x']
         curr_y = current_graph[current_id]['y']

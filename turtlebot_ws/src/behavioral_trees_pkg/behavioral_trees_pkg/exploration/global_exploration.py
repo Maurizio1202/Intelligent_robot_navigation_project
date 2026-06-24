@@ -24,14 +24,14 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         
         self.blackboard.register_key(key=BlackboardKeys.INITIAL_ROBOT_POSE.value, access=py_trees.common.Access.READ)
-        self.blackboard.register_key(key="active_graph", access=py_trees.common.Access.WRITE)
-        self.blackboard.register_key(key="visited_nodes", access=py_trees.common.Access.WRITE)
-        self.blackboard.register_key(key="current_graph_node_id", access=py_trees.common.Access.WRITE)
-        self.blackboard.register_key(key="queued_path", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.ACTIVE_GRAPH.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.CURRENT_GRAPH_NODE_ID.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.VISITED_NODES.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.QUEUED_PATH.value, access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.ACTIVE_NAV_GOAL.value, access=py_trees.common.Access.WRITE)
         
-        self.blackboard.register_key(key="global_exploration_initialized", access=py_trees.common.Access.READ)
-        self.blackboard.register_key(key="global_exploration_initialized", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value, access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value, access=py_trees.common.Access.WRITE)
 
         self.tf_buffer = Buffer()
         self.tf_listener = None
@@ -44,7 +44,7 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         return True
 
     def update(self):
-        if self.blackboard.exists("global_exploration_initialized") and self.blackboard.get("global_exploration_initialized"):
+        if self.blackboard.exists(BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value) and self.blackboard.get(BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value):
             return py_trees.common.Status.SUCCESS
 
         if not self.blackboard.exists(BlackboardKeys.INITIAL_ROBOT_POSE.value) or not self.blackboard.get(BlackboardKeys.INITIAL_ROBOT_POSE.value):
@@ -74,9 +74,9 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
                 self.logger.error(f"Errore caricamento Grafi: {e}")
                 return py_trees.common.Status.FAILURE
 
-        self.blackboard.set("active_graph", 1) 
-        self.blackboard.set("visited_nodes", set())
-        self.blackboard.set("queued_path", [])
+        self.blackboard.set(BlackboardKeys.ACTIVE_GRAPH.value, 1)
+        self.blackboard.set(BlackboardKeys.VISITED_NODES.value, set())
+        self.blackboard.set(BlackboardKeys.QUEUED_PATH.value, [])
 
         g1 = _GLOBAL_GRAPH_CACHE['g1']
         global_graph = _GLOBAL_GRAPH_CACHE['global']
@@ -90,7 +90,7 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
                 min_dist = dist
                 closest_node_id = node_id
 
-        self.blackboard.set("current_graph_node_id", closest_node_id)
+        self.blackboard.set(BlackboardKeys.CURRENT_GRAPH_NODE_ID.value, closest_node_id)
         
         target_x = g1[closest_node_id]['x']
         target_y = g1[closest_node_id]['y']
@@ -99,7 +99,7 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         self._set_target_pose(target_x, target_y, yaw)
         publish_graph_state(self.node, getattr(self, 'marker_pub', None), global_graph, set(), closest_node_id)
         
-        self.blackboard.set("global_exploration_initialized", True)
+        self.blackboard.set(BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value, True)
         self.logger.info(f"Avvio/Riavvio Grafo Globale! Agganciato dinamicamente a: {closest_node_id} (Distanza: {min_dist:.2f}m)")
         return py_trees.common.Status.SUCCESS
 
@@ -120,10 +120,10 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
         super().__init__(name)
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         
-        self.blackboard.register_key(key="active_graph", access=py_trees.common.Access.WRITE)
-        self.blackboard.register_key(key="visited_nodes", access=py_trees.common.Access.WRITE)
-        self.blackboard.register_key(key="current_graph_node_id", access=py_trees.common.Access.WRITE)
-        self.blackboard.register_key(key="queued_path", access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.ACTIVE_GRAPH.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.VISITED_NODES.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.CURRENT_GRAPH_NODE_ID.value, access=py_trees.common.Access.WRITE)
+        self.blackboard.register_key(key=BlackboardKeys.QUEUED_PATH.value, access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.ACTIVE_NAV_GOAL.value, access=py_trees.common.Access.WRITE)
 
     def setup(self, **kwargs):
@@ -134,30 +134,30 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
 
     def update(self):
         global _GLOBAL_GRAPH_CACHE
-        active_graph_idx = self.blackboard.get("active_graph")
+        active_graph_idx = self.blackboard.get(BlackboardKeys.ACTIVE_GRAPH.value)
         
         current_graph = _GLOBAL_GRAPH_CACHE['g1'] if active_graph_idx == 1 else _GLOBAL_GRAPH_CACHE['g2']
         global_graph = _GLOBAL_GRAPH_CACHE['global']
         
-        visited = self.blackboard.get("visited_nodes")
-        current_id = self.blackboard.get("current_graph_node_id")
+        visited = self.blackboard.get(BlackboardKeys.VISITED_NODES.value)
+        current_id = self.blackboard.get(BlackboardKeys.CURRENT_GRAPH_NODE_ID.value)
         
-        if self.blackboard.exists("queued_path"):
-            queued_path = self.blackboard.get("queued_path")
+        if self.blackboard.exists(BlackboardKeys.QUEUED_PATH.value):
+            queued_path = self.blackboard.get(BlackboardKeys.QUEUED_PATH.value)
         else:
             queued_path = []
 
         visited.add(current_id)
-        self.blackboard.set("visited_nodes", visited)
+        self.blackboard.set(BlackboardKeys.VISITED_NODES.value, visited)
         
         publish_graph_state(self.node, getattr(self, 'marker_pub', None), global_graph, visited, current_id)
 
         if len(visited) >= len(current_graph):
             if active_graph_idx == 1:
                 self.logger.info("🟢 Grafo 1 Completato! Ricerca punto di aggancio nel Grafo 2...")
-                self.blackboard.set("active_graph", 2)
-                self.blackboard.set("visited_nodes", set())
-                self.blackboard.set("queued_path", [])
+                self.blackboard.set(BlackboardKeys.ACTIVE_GRAPH.value, 2)
+                self.blackboard.set(BlackboardKeys.VISITED_NODES.value, set())
+                self.blackboard.set(BlackboardKeys.QUEUED_PATH.value, [])
                 
                 next_id = get_closest_node(current_id, _GLOBAL_GRAPH_CACHE['g2'], global_graph)
                 self._update_and_set_target(current_id, next_id, global_graph)
@@ -165,9 +165,9 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
                 
             else:
                 self.logger.info("🟢 Grafo 2 Completato! Ricerca punto di aggancio per tornare al Grafo 1...")
-                self.blackboard.set("active_graph", 1)
-                self.blackboard.set("visited_nodes", set())
-                self.blackboard.set("queued_path", [])
+                self.blackboard.set(BlackboardKeys.ACTIVE_GRAPH.value, 1)
+                self.blackboard.set(BlackboardKeys.VISITED_NODES.value, set())
+                self.blackboard.set(BlackboardKeys.QUEUED_PATH.value, [])
                 
                 next_id = get_closest_node(current_id, _GLOBAL_GRAPH_CACHE['g1'], global_graph)
                 self._update_and_set_target(current_id, next_id, global_graph)
@@ -175,7 +175,7 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
 
         if queued_path:
             next_id = queued_path.pop(0)
-            self.blackboard.set("queued_path", queued_path)
+            self.blackboard.set(BlackboardKeys.QUEUED_PATH.value, queued_path)
             self._update_and_set_target(current_id, next_id, global_graph)
             return py_trees.common.Status.SUCCESS
 
@@ -192,14 +192,14 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
         
         if path_to_unvisited:
             next_id = path_to_unvisited.pop(0)
-            self.blackboard.set("queued_path", path_to_unvisited)
+            self.blackboard.set(BlackboardKeys.QUEUED_PATH.value, path_to_unvisited)
             self._update_and_set_target(current_id, next_id, global_graph)
             return py_trees.common.Status.SUCCESS
         
         return py_trees.common.Status.FAILURE
 
     def _update_and_set_target(self, current_id, next_id, global_graph):
-        self.blackboard.set("current_graph_node_id", next_id)
+        self.blackboard.set(BlackboardKeys.CURRENT_GRAPH_NODE_ID.value, next_id)
         
         start_x = global_graph[current_id]['x']
         start_y = global_graph[current_id]['y']

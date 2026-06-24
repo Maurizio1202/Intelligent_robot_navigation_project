@@ -19,7 +19,7 @@ class Nav2Explore(ActionClientInterface):
         self.pose_key = pose_key
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(key=self.pose_key, access=py_trees.common.Access.READ)
-        self.blackboard.register_key(key="current_graph_node_id", access=py_trees.common.Access.READ)
+        self.blackboard.register_key(key=BlackboardKeys.CURRENT_GRAPH_NODE_ID.value, access=py_trees.common.Access.READ)
         self.blackboard.register_key(key=BlackboardKeys.GLOBAL_COSTMAP.value, access=py_trees.common.Access.READ)
 
         self.tf_buffer = Buffer()
@@ -34,7 +34,7 @@ class Nav2Explore(ActionClientInterface):
 
     def update(self) -> py_trees.common.Status:
         target_pose = self.blackboard.get(self.pose_key)
-        node_id = self.blackboard.get("current_graph_node_id")
+        node_id = self.blackboard.get(BlackboardKeys.CURRENT_GRAPH_NODE_ID.value)
 
         if self.current_target_node != node_id:
             req = ClearEntireCostmap.Request()

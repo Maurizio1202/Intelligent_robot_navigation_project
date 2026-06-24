@@ -17,3 +17,13 @@ class BlackboardKeys(Enum):
     ACTIVE_NAV_GOAL = "active_nav_goal"
 
     LOCAL_EXPLORATION_PENDING = "local_exploration_pending"
+
+    ACTIVE_GRAPH = "active_graph"
+    VISITED_NODES = "visited_nodes"
+    CURRENT_GRAPH_NODE_ID = "current_graph_node_id"
+    QUEUED_PATH = "queued_path"
+    GLOBAL_EXPLORATION_INITIALIZED = "global_exploration_initialized"
+
+    ACTIVE_ZONE_NAME = "active_zone_name"
+    ACTIVE_ZONE_VISITED = "active_zone_visited"
+    CURRENT_ZONE_NODE_ID = "current_zone_node_id"
