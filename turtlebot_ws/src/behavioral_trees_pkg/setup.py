@@ -26,7 +26,6 @@ setup(
         'console_scripts': [
             'main_tree = behavioral_trees_pkg.main_tree:main',
             'aruco_tf_bridge = behavioral_trees_pkg.vision.aruco_tf_bridge:main',
-            'costmap_printer = behavioral_trees_pkg.vision.costmap_printer:main',
         ],
     },
 )
