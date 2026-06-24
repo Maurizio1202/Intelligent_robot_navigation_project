@@ -9,7 +9,7 @@ import nav_msgs.msg
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 import rclpy
 
-def build_sensors_tree() -> py_trees.behaviour.Behaviour:
+def build_perception_tree() -> py_trees.behaviour.Behaviour:
     """
     Albero parallelo che mantiene la blackboard aggiornata con i dati dei sensori.
     Subscriber attivi:
@@ -19,7 +19,7 @@ def build_sensors_tree() -> py_trees.behaviour.Behaviour:
       /global_costmap/costmap  → GLOBAL_COSTMAP     (OccupancyGrid, frame 'map')
     """
     sensors_root = py_trees.composites.Parallel(
-        name="Sensori_In_Ascolto",
+        name="Perception Tree",
         policy=py_trees.common.ParallelPolicy.SuccessOnAll(synchronise=False),
     )
 

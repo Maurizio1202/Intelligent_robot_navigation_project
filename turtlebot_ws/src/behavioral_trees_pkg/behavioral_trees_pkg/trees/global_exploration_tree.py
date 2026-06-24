@@ -17,7 +17,7 @@ def build_global_exploration_tree() -> py_trees.behaviour.Behaviour:
     # passerà al ramo di navigazione e non tornerà più a reinizializzare il grafo.
     exploration_root = Sequence(name="Esplorazione_Grafo_Root", memory=False)
     
-    # 1. Nodo di Inizializzazione (Aggancio al grafo)
+    # 1. Nodo di Inizializzazione
     # Carica graph.yaml, trova il nodo più vicino a INITIAL_ROBOT_POSE e lo mette in ACTIVE_NAV_GOAL
     init_graph = InitGraphExploration(name="Inizializza_e_Aggancia_Grafo",
                                       file_g1="graphs/graph1.yaml", 

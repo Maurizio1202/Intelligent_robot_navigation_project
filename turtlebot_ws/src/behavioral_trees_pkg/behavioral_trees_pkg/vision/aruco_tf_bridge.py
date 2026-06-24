@@ -197,7 +197,7 @@ class TargetDetector(Node):
                             self._publish_marker(pred_x, pred_y, 1, 1.0, 1.0, 0.0, current_time.to_msg())
                             self._publish_global_pose(pred_x, pred_y, current_time, vx, vy)
                 else:
-                    self.get_logger().error("❌ Target perso definitivamente. Ritorno all'esplorazione.")
+                    self.get_logger().error("❌ Target perso definitivamente. Ricerca locale.")
                     self.tracker.reset()
                     self.target_state = "LOST"
                     is_target_active = False

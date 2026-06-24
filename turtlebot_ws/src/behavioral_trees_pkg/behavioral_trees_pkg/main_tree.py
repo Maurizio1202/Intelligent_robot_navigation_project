@@ -2,13 +2,12 @@
 # -*- coding: utf-8 -*-
 
 import rclpy
-from rclpy.executors import MultiThreadedExecutor
 import py_trees
 import py_trees_ros.trees
 from py_trees.decorators import EternalGuard
 
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
-from behavioral_trees_pkg.trees.sensors_tree import build_sensors_tree
+from behavioral_trees_pkg.trees.perception_tree import build_perception_tree
 from behavioral_trees_pkg.trees.global_exploration_tree import build_global_exploration_tree
 from behavioral_trees_pkg.trees.tracking_tree import build_tracking_tree
 from behavioral_trees_pkg.trees.local_exploration_tree import build_local_exploration_tree
@@ -103,17 +102,17 @@ def create_root() -> py_trees.behaviour.Behaviour:
 
     # — Root parallela: sensori + logica girano sempre insieme —
     root = py_trees.composites.Parallel(
-        name="TurtleBot4_Behavior_Tree",
+        name="TurtleBot4 Behavior Tree",
         policy=py_trees.common.ParallelPolicy.SuccessOnAll(synchronise=False),
     )
 
     # — Ramo sensori —
-    sensors_branch = build_sensors_tree()
+    perception_branch = build_perception_tree()
 
     # — Main control loop —
     main_control_loop = py_trees.composites.Selector(
         name="Main_Control_Loop",
-        memory=False,   # CRITICO: ritenta sempre dal ramo 1 ad ogni tick
+        memory=False,
     )
 
     # Ramo 1: Inseguimento (Alta Priorità)
@@ -141,8 +140,8 @@ def create_root() -> py_trees.behaviour.Behaviour:
     )
 
     main_control_loop.add_children([guarded_tracking, guarded_local_explo, guarded_global_explo])
-    # main_control_loop.add_children([guarded_tracking])
-    root.add_children([sensors_branch, main_control_loop])
+    
+    root.add_children([perception_branch, main_control_loop])
 
     return root
 
@@ -166,10 +165,6 @@ def main():
 
         tree.tick_tock(period_ms=100.0)   # 10 Hz
         rclpy.spin(tree.node)
-
-        # executor = MultiThreadedExecutor()
-        # executor.add_node(tree.node)
-        # executor.spin()
 
     except KeyboardInterrupt:
         print("\nArresto richiesto dall'utente.")
