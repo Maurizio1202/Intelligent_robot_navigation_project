@@ -3,10 +3,10 @@
 
 import operator
 import py_trees
+
 from py_trees.composites import Sequence
 from py_trees.behaviours import CheckBlackboardVariableValue, SetBlackboardVariable
 from py_trees.common import ComparisonExpression
-
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 from behavioral_trees_pkg.actions.nav2_follow import Nav2Follow
 
@@ -22,7 +22,6 @@ def build_tracking_tree() -> py_trees.behaviour.Behaviour:
         ),
     )
 
-    # Ricorda che veniamo da un inseguimento
     set_local_explo_flag = SetBlackboardVariable(
         name="Local Search Flag Node",
         variable_name=BlackboardKeys.LOCAL_EXPLORATION_PENDING.value,
@@ -30,8 +29,6 @@ def build_tracking_tree() -> py_trees.behaviour.Behaviour:
         overwrite=True
     )
     
-    # FIX BUG: Cancella la memoria di eventuali zone iniziate e non finite
-    # Impostando il nome zona a stringa vuota, InitLocalSearch saprà di dover ripartire.
     reset_zone_name = SetBlackboardVariable(
         name="Local Search Reset Zone Node",
         variable_name="active_zone_name",
