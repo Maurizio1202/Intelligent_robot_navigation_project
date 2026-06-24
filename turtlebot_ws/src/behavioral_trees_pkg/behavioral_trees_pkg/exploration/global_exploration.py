@@ -17,7 +17,7 @@ from behavioral_trees_pkg.exploration.exploration_utils import publish_graph_sta
 _GLOBAL_GRAPH_CACHE = {'g1': {}, 'g2': {}, 'global': {}}
 
 class InitGraphExploration(py_trees.behaviour.Behaviour):
-    def __init__(self, name="Inizializza_Grafo", file_g1="graphs/graph1.yaml", file_g2="graphs/graph2.yaml", **kwargs):
+    def __init__(self, name="Global Graph Initialization", file_g1="graphs/graph1.yaml", file_g2="graphs/graph2.yaml", **kwargs):
         super().__init__(name)
         self.file_g1 = file_g1
         self.file_g2 = file_g2
@@ -116,7 +116,7 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         self.blackboard.set(BlackboardKeys.ACTIVE_NAV_GOAL.value, pose)
 
 class GetNextGraphNode(py_trees.behaviour.Behaviour):
-    def __init__(self, name="Calcola_Prossimo_Nodo_Grafo"):
+    def __init__(self, name="Get Next Graph Node"):
         super().__init__(name)
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         

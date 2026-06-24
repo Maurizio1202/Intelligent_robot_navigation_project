@@ -73,9 +73,7 @@ class TargetTracker:
         return self.get_position()
 
     def get_position(self):
-        """Ritorna la stima attuale (X, Y)."""
         return self.kf.x[0, 0], self.kf.x[1, 0]
 
     def get_velocity(self):
-        """Ritorna la stima attuale della velocità (Vx, Vy)."""
         return self.kf.x[2, 0], self.kf.x[3, 0]

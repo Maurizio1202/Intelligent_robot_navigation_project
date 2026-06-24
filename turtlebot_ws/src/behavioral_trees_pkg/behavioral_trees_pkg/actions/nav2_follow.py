@@ -24,7 +24,7 @@ def _yaw_to_quaternion(yaw: float) -> Quaternion:
 
 
 class Nav2Follow(ActionClientInterface):
-    def __init__(self, name="Naviga_Following"):
+    def __init__(self, name="Target Folliwing Nav2"):
         super().__init__(name, NavigateToPose, "/navigate_to_pose")
 
         self.tf_buffer   = Buffer()

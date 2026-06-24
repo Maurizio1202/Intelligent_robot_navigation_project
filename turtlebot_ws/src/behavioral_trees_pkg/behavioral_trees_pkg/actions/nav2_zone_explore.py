@@ -12,7 +12,7 @@ from behavioral_trees_pkg.actions.action_client_interface import ActionClientInt
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
 class Nav2ZoneExplore(ActionClientInterface):
-    def __init__(self, name="Naviga_Zona"):
+    def __init__(self, name="Local Nav2 Zone Exploration"):
         super().__init__(name, NavigateToPose, '/navigate_to_pose')
         
         self.pose_key = BlackboardKeys.ACTIVE_NAV_GOAL.value

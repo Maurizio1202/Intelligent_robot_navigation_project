@@ -15,7 +15,7 @@ from behavioral_trees_pkg.exploration.exploration_utils import euler_to_quaterni
 _ZONE_CACHE = {}
 
 class InitLocalSearch(py_trees.behaviour.Behaviour):
-    def __init__(self, name="Inizializza_Ricerca_Zona"):
+    def __init__(self, name="Local Search Initialization"):
         super().__init__(name)
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(key=BlackboardKeys.ACTIVE_ZONE_NAME.value, access=py_trees.common.Access.READ)
@@ -112,7 +112,7 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
         return py_trees.common.Status.SUCCESS
 
 class GetNextZoneNode(py_trees.behaviour.Behaviour):
-    def __init__(self, name="Calcola_Prossimo_Nodo_Zona"):
+    def __init__(self, name="Get Next Zone Node"):
         super().__init__(name)
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(key=BlackboardKeys.TARGET_POSE.value, access=py_trees.common.Access.READ)
@@ -133,7 +133,6 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
         return True
 
     def _end_zone(self, status):
-        """Funzione di supporto per terminare pulitamente l'esplorazione della zona"""
         self.blackboard.set(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, False)
         self.blackboard.set(BlackboardKeys.ACTIVE_ZONE_NAME.value, "")
         self.blackboard.set(BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value, False)

@@ -176,7 +176,7 @@ class TargetDetector(Node):
                         pred_pos = self.tracker.predict(current_time_sec)
                         if pred_pos:
                             pred_x, pred_y = pred_pos
-                            self.get_logger().info(f"👻 Fantasma libero: X={pred_x:.2f}, Y={pred_y:.2f} | Vel vettoriale: Vx={vx:.2f}, Vy={vy:.2f}")
+                            self.get_logger().info(f"👻 Kalman attivo: X={pred_x:.2f}, Y={pred_y:.2f} | Vel vettoriale: Vx={vx:.2f}, Vy={vy:.2f}")
                             self._publish_marker(pred_x, pred_y, 1, 1.0, 1.0, 0.0, current_time.to_msg())
                             self._publish_global_pose(pred_x, pred_y, current_time, vx, vy)
                 else:
