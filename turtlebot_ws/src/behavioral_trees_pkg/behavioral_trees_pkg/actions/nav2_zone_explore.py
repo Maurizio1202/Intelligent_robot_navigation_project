@@ -3,25 +3,18 @@
 
 import rclpy
 import py_trees
+
 from nav2_msgs.action import NavigateToPose
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
-
 from nav2_msgs.srv import ClearEntireCostmap
-
 from behavioral_trees_pkg.actions.action_client_interface import ActionClientInterface
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
 class Nav2ZoneExplore(ActionClientInterface):
-    """
-    Azione di Navigazione specifica per la Ricerca Locale.
-    Punta al nodo successivo mantenendo l'orientamento calcolato dal grafo,
-    permettendo al robot differenziale di avanzare fluidamente.
-    """
     def __init__(self, name="Naviga_Zona"):
         super().__init__(name, NavigateToPose, '/navigate_to_pose')
         
-        # Usa la nuova chiave unificata
         self.pose_key = BlackboardKeys.ACTIVE_NAV_GOAL.value
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(key=self.pose_key, access=py_trees.common.Access.READ)
@@ -51,18 +44,12 @@ class Nav2ZoneExplore(ActionClientInterface):
                 self.logger.error(f"[{self.name}] 🛑 Servizio di pulizia della Costmap Globale non disponibile per il nodo {node_id}.")
             self.current_target_node = node_id
 
-        # --- VALIDAZIONE CONTINUA RUNTIME ---
-        # Avviene ad ogni tick! Se un ostacolo compare all'improvviso, abortisce.
         if target_pose is not None:
             if not self._is_target_safe_on_costmap(target_pose):
                 self.logger.error(f"[{self.name}] 🛑 Nodo {node_id} OSTRUITO DURANTE IL VIAGGIO! Salto al prossimo.")
                 
-                # Restituendo SUCCESS, interrompiamo l'azione RUNNING in corso.
-                # PyTrees chiamerà in automatico terminate() che fermerà il robot in sicurezza,
-                # permettendo alla Sequence di estrarre la coordinata successiva.
                 return py_trees.common.Status.SUCCESS
 
-        # Se il nodo è sicuro (o lo è ancora), procediamo con la navigazione standard
         return super().update()
     
     def _generate_goal_msg(self):

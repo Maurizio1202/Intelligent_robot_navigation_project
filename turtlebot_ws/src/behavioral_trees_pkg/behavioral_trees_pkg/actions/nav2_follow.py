@@ -24,21 +24,6 @@ def _yaw_to_quaternion(yaw: float) -> Quaternion:
 
 
 class Nav2Follow(ActionClientInterface):
-    """
-    Following fluido basato su goal preemption di Nav2.
-
-    Invece di aspettare il completamento del goal corrente prima di mandarne
-    uno nuovo, inviamo un goal aggiornato ogni REPLAN_INTERVAL secondi mentre
-    Nav2 è ancora in movimento. Nav2 accetta il nuovo goal e sostituisce
-    il precedente senza fermarsi, eliminando il classico "stop-and-go".
-
-    Flusso:
-      1. initialise() — invia il primo goal
-      2. update()     — ogni REPLAN_INTERVAL secondi invia un goal aggiornato
-                        via _send_new_goal() (preempt diretto, no cancel)
-      3. terminate()  — cancella il goal solo se l'albero interrompe il nodo
-    """
-
     def __init__(self, name="Naviga_Following"):
         super().__init__(name, NavigateToPose, "/navigate_to_pose")
 
@@ -51,12 +36,8 @@ class Nav2Follow(ActionClientInterface):
             access=py_trees.common.Access.READ
         )
 
-        self._last_replan_time = None  # quando abbiamo mandato l'ultimo goal
-        self._last_goal_xy     = None  # (gx, gy) dell'ultimo goal inviato
-
-    # ------------------------------------------------------------------
-    # Setup
-    # ------------------------------------------------------------------
+        self._last_replan_time = None
+        self._last_goal_xy = None
 
     def setup(self, **kwargs):
         super().setup(**kwargs)
@@ -64,28 +45,13 @@ class Nav2Follow(ActionClientInterface):
         self.logger.info(f"[{self.name}] TF2 Listener inizializzato.")
         return True
 
-    # ------------------------------------------------------------------
-    # Lifecycle
-    # ------------------------------------------------------------------
-
     def initialise(self):
-        """Chiamato quando il nodo diventa attivo: invia subito il primo goal."""
         super().initialise()
         self._last_replan_time = None
         self._last_goal_xy     = None
         self.logger.info(f"[{self.name}] 🚀 Avvio following con preemption ogni {REPLAN_INTERVAL}s.")
 
     def update(self) -> py_trees.common.Status:
-        """
-        Tick principale.
-
-        - Se non c'è ancora un goal attivo, lasciamo che ActionClientInterface
-          chiami _generate_goal_msg() e lo invii normalmente.
-        - Se il goal è RUNNING e sono passati REPLAN_INTERVAL secondi, calcoliamo
-          il nuovo goal e lo inviamo direttamente con _send_new_goal() senza
-          cancellare quello corrente (preempt).
-        """
-        # Ottieni lo stato corrente dal parent (gestisce callback, result, ecc.)
         status = super().update()
 
         if status == py_trees.common.Status.RUNNING:
@@ -107,21 +73,12 @@ class Nav2Follow(ActionClientInterface):
 
         elif status in (py_trees.common.Status.SUCCESS,
                         py_trees.common.Status.FAILURE):
-            # Goal terminato da solo (es. SUCCESS quando è arrivato):
-            # l'albero deciderà se mandarcelo di nuovo.
             self.logger.info(f"[{self.name}] Goal terminato con: {status.name}.")
 
         return status
 
-    # ------------------------------------------------------------------
-    # Goal generation
-    # ------------------------------------------------------------------
-
     def _generate_goal_msg(self):
-        """
-        Calcola la posa goal: un punto a FOLLOW_DISTANCE metri dal target,
-        lungo la linea robot→target, con orientamento rivolto verso il target.
-        """
+        
         try:
             target_pose = self.blackboard.get(BlackboardKeys.TARGET_POSE.value)
         except KeyError:
@@ -148,7 +105,6 @@ class Nav2Follow(ActionClientInterface):
         yaw  = math.atan2(dy, dx)
 
         if dist <= FOLLOW_DISTANCE:
-            # Già abbastanza vicino: ruota sul posto verso il target
             gx, gy = rx, ry
             self.logger.info(f"[{self.name}] Dentro FOLLOW_DISTANCE — rotazione sul posto.")
         else:
@@ -170,15 +126,7 @@ class Nav2Follow(ActionClientInterface):
         )
         return goal_msg
 
-    # ------------------------------------------------------------------
-    # Helpers
-    # ------------------------------------------------------------------
-
     def _goal_has_moved(self, new_goal) -> bool:
-        """
-        Restituisce True se il nuovo goal è sufficientemente diverso
-        dall'ultimo inviato (evita preempt inutili quando il target è fermo).
-        """
         if self._last_goal_xy is None:
             return True
         gx = new_goal.pose.pose.position.x
@@ -190,12 +138,6 @@ class Nav2Follow(ActionClientInterface):
         return delta >= MIN_DELTA
 
     def _send_new_goal(self, goal_msg):
-        """
-        Invia un goal preemptivo direttamente all'action client,
-        senza cancellare il goal corrente.
-        Nav2 BT Navigator accetta il nuovo goal e sostituisce il precedente
-        nel suo controller, permettendo la continuazione del moto.
-        """
         if self._action_client is None or not self._action_client.server_is_ready():
             self.logger.warning(f"[{self.name}] Action server non disponibile per preempt.")
             return
@@ -204,5 +146,4 @@ class Nav2Follow(ActionClientInterface):
                           f"X={goal_msg.pose.pose.position.x:.2f} "
                           f"Y={goal_msg.pose.pose.position.y:.2f}")
 
-        # Invia senza attendere il result: Nav2 gestisce il preempt internamente
         self._action_client.send_goal_async(goal_msg)

@@ -4,26 +4,16 @@
 from enum import Enum
 
 class BlackboardKeys(Enum):
-    """
-    Definisce tutte le chiavi usate nella Blackboard di py_trees.
-    Usare questo Enum evita errori di battitura (typos) nel codice.
-    """
-    # — Visione —
-    TARGET_DETECTED     = "target_detected"       # bool:        True se il target è visibile
-    TARGET_POSE         = "target_pose_global"    # PoseStamped: posa globale del target in frame 'map'
+    
+    TARGET_DETECTED = "target_detected"
+    TARGET_POSE = "target_pose_global"
  
-    # — Posa iniziale —
-    INITIAL_ROBOT_POSE  = "initial_robot_pose"    # PoseStamped: posa iniziale del robot in frame 'map'
+    INITIAL_ROBOT_POSE = "initial_robot_pose"
     
-    # — Ambiente —
-    GLOBAL_COSTMAP      = "global_costmap"        # OccupancyGrid: mappa ostacoli a corto raggio
+    GLOBAL_COSTMAP = "global_costmap"
     
-    # — Esplorazione (Legacy/Waypoints se ancora usati) —
     EXPLORATION_WAYPOINTS = "exploration_waypoints"
 
-    # — Navigazione Unificata —
-    # Sostituisce sia CURRENT_EXPLORATION_POSE che CURRENT_ZONE_POSE
-    ACTIVE_NAV_GOAL     = "active_nav_goal"       # PoseStamped: prossimo goal per Nav2 (Globale o Zona)
+    ACTIVE_NAV_GOAL = "active_nav_goal"
 
-    # — Stati di transizione —
-    LOCAL_EXPLORATION_PENDING = "local_exploration_pending" # bool: True se dobbiamo fare la mini-esplorazione
+    LOCAL_EXPLORATION_PENDING = "local_exploration_pending"

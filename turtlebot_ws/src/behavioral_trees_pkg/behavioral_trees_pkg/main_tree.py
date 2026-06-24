@@ -4,31 +4,24 @@
 import rclpy
 import py_trees
 import py_trees_ros.trees
-from py_trees.decorators import EternalGuard
 
+from py_trees.decorators import EternalGuard
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 from behavioral_trees_pkg.trees.perception_tree import build_perception_tree
 from behavioral_trees_pkg.trees.global_exploration_tree import build_global_exploration_tree
 from behavioral_trees_pkg.trees.tracking_tree import build_tracking_tree
 from behavioral_trees_pkg.trees.local_search_tree import build_local_search_tree
 
-# ── Funzioni di guardia ────────────────────────────────────────────────────
-
 def condition_tracking(blackboard: py_trees.blackboard.Blackboard) -> bool:
     return blackboard.get(BlackboardKeys.TARGET_DETECTED.value) is True
 
 def condition_local_exploration(blackboard: py_trees.blackboard.Blackboard) -> bool:
-    # Target NON visibile, MA veniamo da un inseguimento
     return (blackboard.get(BlackboardKeys.TARGET_DETECTED.value) is not True and
             blackboard.get(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value) is True)
 
 def condition_global_exploration(blackboard: py_trees.blackboard.Blackboard) -> bool:
-    # Target NON visibile e NON veniamo da un inseguimento
     return (blackboard.get(BlackboardKeys.TARGET_DETECTED.value) is not True and
             blackboard.get(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value) is not True)
-
-
-# ── Costruzione albero ─────────────────────────────────────────────────────
 
 def create_root() -> py_trees.behaviour.Behaviour:
     """
@@ -87,7 +80,6 @@ def create_root() -> py_trees.behaviour.Behaviour:
     ──────────────────────────────────────────────────────────────────────────
     """
 
-    # — Blackboard: inizializzazione stato —
     blackboard = py_trees.blackboard.Client(name="Main_Client")
     blackboard.register_key(
         key=BlackboardKeys.TARGET_DETECTED.value,
@@ -100,22 +92,18 @@ def create_root() -> py_trees.behaviour.Behaviour:
         access=py_trees.common.Access.WRITE)
     blackboard.set(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, False)
 
-    # — Root parallela: sensori + logica girano sempre insieme —
     root = py_trees.composites.Parallel(
         name="TurtleBot4 Behavior Tree",
         policy=py_trees.common.ParallelPolicy.SuccessOnAll(synchronise=False),
     )
 
-    # — Ramo sensori —
     perception_branch = build_perception_tree()
 
-    # — Main control tree —
     main_control_tree = py_trees.composites.Selector(
         name="Main Control Tree",
         memory=False,
     )
 
-    # Ramo 1: Inseguimento (Alta Priorità)
     guarded_tracking = EternalGuard(
         name="Follow Target Guard",
         condition=condition_tracking,
@@ -123,7 +111,6 @@ def create_root() -> py_trees.behaviour.Behaviour:
         child=build_tracking_tree(),
     )
 
-    # Ramo 2: Mini-Esplorazione (Media Priorità)
     guarded_local_explo = EternalGuard(
         name="Local Search Guard",
         condition=condition_local_exploration,
@@ -131,7 +118,6 @@ def create_root() -> py_trees.behaviour.Behaviour:
         child=build_local_search_tree(),
     )
 
-    # Ramo 3: Esplorazione Globale (Bassa Priorità - Fallback)
     guarded_global_explo = EternalGuard(
         name="Global Exploration Guard",
         condition=condition_global_exploration,
@@ -144,9 +130,6 @@ def create_root() -> py_trees.behaviour.Behaviour:
     root.add_children([perception_branch, main_control_tree])
 
     return root
-
-
-# ── Entry point ────────────────────────────────────────────────────────────
 
 def main():
     rclpy.init()

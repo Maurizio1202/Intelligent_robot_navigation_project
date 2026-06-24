@@ -3,23 +3,16 @@
 
 import rclpy
 import py_trees
-from nav2_msgs.action import NavigateToPose
-from geometry_msgs.msg import PoseStamped
-from tf2_ros.buffer import Buffer
-from tf2_ros.transform_listener import TransformListener
 import tf2_geometry_msgs
 
+from nav2_msgs.action import NavigateToPose
+from tf2_ros.buffer import Buffer
+from tf2_ros.transform_listener import TransformListener
 from nav2_msgs.srv import ClearEntireCostmap
-
 from behavioral_trees_pkg.actions.action_client_interface import ActionClientInterface
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
 class Nav2Explore(ActionClientInterface):
-    """
-    Azione per l'esplorazione autonoma.
-    Esegue una validazione CONTINUA sulla Costmap Globale: se durante il viaggio 
-    il nodo diventa ostruito, abortisce l'azione per passare al successivo.
-    """
     def __init__(self, name="Naviga_Esplorazione", pose_key=BlackboardKeys.ACTIVE_NAV_GOAL.value):
         super().__init__(name, NavigateToPose, '/navigate_to_pose')
         
@@ -52,18 +45,12 @@ class Nav2Explore(ActionClientInterface):
                 self.logger.error(f"[{self.name}] 🛑 Servizio di pulizia della Costmap Globale non disponibile per il nodo {node_id}.")
             self.current_target_node = node_id
 
-        # --- VALIDAZIONE CONTINUA RUNTIME ---
-        # Avviene ad ogni tick! Se un ostacolo compare all'improvviso, abortisce.
         if target_pose is not None:
             if not self._is_target_safe_on_costmap(target_pose):
                 self.logger.error(f"[{self.name}] 🛑 Nodo {node_id} OSTRUITO DURANTE IL VIAGGIO! Salto al prossimo.")
                 
-                # Restituendo SUCCESS, interrompiamo l'azione RUNNING in corso.
-                # PyTrees chiamerà in automatico terminate() che fermerà il robot in sicurezza,
-                # permettendo alla Sequence di estrarre la coordinata successiva.
                 return py_trees.common.Status.SUCCESS
 
-        # Se il nodo è sicuro (o lo è ancora), procediamo con la navigazione standard
         return super().update()
 
     def _generate_goal_msg(self):
