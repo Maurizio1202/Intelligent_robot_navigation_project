@@ -11,10 +11,10 @@ from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 from behavioral_trees_pkg.actions.nav2_follow import Nav2Follow
 
 def build_tracking_tree() -> py_trees.behaviour.Behaviour:
-    tracking_root = Sequence(name="Inseguimento_Attivo", memory=False)
+    tracking_root = Sequence(name="Follow Target Tree", memory=False)
 
     check_target_visible = CheckBlackboardVariableValue(
-        name="Target_Visibile?",
+        name="Target Detection Node",
         check=ComparisonExpression(
             variable=BlackboardKeys.TARGET_DETECTED.value,
             value=True,
@@ -24,7 +24,7 @@ def build_tracking_tree() -> py_trees.behaviour.Behaviour:
 
     # Ricorda che veniamo da un inseguimento
     set_local_explo_flag = SetBlackboardVariable(
-        name="Set_Flag_Mini_Esplorazione",
+        name="Local Search Flag Node",
         variable_name=BlackboardKeys.LOCAL_EXPLORATION_PENDING.value,
         variable_value=True,
         overwrite=True
@@ -33,21 +33,21 @@ def build_tracking_tree() -> py_trees.behaviour.Behaviour:
     # FIX BUG: Cancella la memoria di eventuali zone iniziate e non finite
     # Impostando il nome zona a stringa vuota, InitLocalSearch saprà di dover ripartire.
     reset_zone_name = SetBlackboardVariable(
-        name="Reset_Memoria_Zona",
+        name="Local Search Reset Zone Node",
         variable_name="active_zone_name",
         variable_value="",
         overwrite=True
     )
 
     reset_global_init = SetBlackboardVariable(
-        name="Reset_Inizializzazione_Globale",
+        name="Local Search Reset Global Init Node",
         variable_name="global_exploration_initialized",
         variable_value=False,
         overwrite=True
     )
 
-    nav2_follow = Nav2Follow(name="Nav2_Follow_Target")
-
+    nav2_follow = Nav2Follow(name="Follow Target Navigation Node")
+    
     tracking_root.add_children([
         check_target_visible, 
         set_local_explo_flag, 
