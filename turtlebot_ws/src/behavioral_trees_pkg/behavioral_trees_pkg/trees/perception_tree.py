@@ -24,8 +24,8 @@ def build_perception_tree() -> py_trees.behaviour.Behaviour:
     )
 
     # 1. Stato rilevamento target
-    vision_status_sync = py_trees_ros.subscribers.ToBlackboard(
-        name="Sync_Stato_Visione",
+    vision_status = py_trees_ros.subscribers.ToBlackboard(
+        name="Vision Node",
         topic_name="/target_detected_status",
         topic_type=std_msgs.msg.Bool,
         qos_profile=py_trees_ros.utilities.qos_profile_unlatched(),
@@ -34,8 +34,8 @@ def build_perception_tree() -> py_trees.behaviour.Behaviour:
     )
 
     # 2. Posa globale del target
-    vision_pose_sync = py_trees_ros.subscribers.ToBlackboard(
-        name="Sync_Posa_Visione",
+    vision_pose = py_trees_ros.subscribers.ToBlackboard(
+        name="Pose Node",
         topic_name="/target_pose_global",
         topic_type=geometry_msgs.msg.PoseStamped,
         qos_profile=py_trees_ros.utilities.qos_profile_unlatched(),
@@ -44,8 +44,8 @@ def build_perception_tree() -> py_trees.behaviour.Behaviour:
     )
 
     # 3. Posa iniziale del robot
-    initialpose_sync = py_trees_ros.subscribers.ToBlackboard(
-        name="Sync_InitialPose",
+    initialpose = py_trees_ros.subscribers.ToBlackboard(
+        name="Initial Pose Node",
         topic_name="/initialpose",
         topic_type=geometry_msgs.msg.PoseWithCovarianceStamped,
         qos_profile=py_trees_ros.utilities.qos_profile_unlatched(),
@@ -54,8 +54,8 @@ def build_perception_tree() -> py_trees.behaviour.Behaviour:
     )
 
     # 4. Sincronizzazione della Global Costmap
-    global_costmap_sync = py_trees_ros.subscribers.ToBlackboard(
-        name="Sync_Global_Costmap",
+    global_costmap = py_trees_ros.subscribers.ToBlackboard(
+        name="Global Costmap Node",
         topic_name="/global_costmap/costmap",
         topic_type=nav_msgs.msg.OccupancyGrid,
         qos_profile=py_trees_ros.utilities.qos_profile_unlatched(),
@@ -63,5 +63,5 @@ def build_perception_tree() -> py_trees.behaviour.Behaviour:
         clearing_policy=py_trees.common.ClearingPolicy.NEVER,
     )
 
-    sensors_root.add_children([vision_status_sync, vision_pose_sync, initialpose_sync, global_costmap_sync])
+    sensors_root.add_children([vision_status, vision_pose, initialpose, global_costmap])
     return sensors_root
