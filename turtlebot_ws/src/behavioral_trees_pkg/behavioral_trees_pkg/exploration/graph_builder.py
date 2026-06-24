@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 import rclpy
-from rclpy.node import Node
-from geometry_msgs.msg import PointStamped, Point
-from visualization_msgs.msg import Marker, MarkerArray
-from std_msgs.msg import ColorRGBA
 import yaml
 import threading
 import sys
 
+from rclpy.node import Node
+from geometry_msgs.msg import PointStamped, Point
+from visualization_msgs.msg import Marker, MarkerArray
+from std_msgs.msg import ColorRGBA
+
 class GraphBuilder(Node):
     def __init__(self):
         super().__init__('graph_builder')
-        
-        # Sottoscrizione al click di RViz2
+
         self.sub = self.create_subscription(PointStamped, '/clicked_point', self.click_callback, 10)
         
-        # Publisher per i marker grafici su RViz2
         self.marker_pub = self.create_publisher(MarkerArray, '/graph_markers', 10)
         
         self.graph = {}
@@ -43,10 +42,8 @@ class GraphBuilder(Node):
 
     def add_edge(self, n1, n2):
         if n1 in self.graph and n2 in self.graph:
-            # Aggiungi n2 ai successori di n1
             if n2 not in self.graph[n1]['successors']:
                 self.graph[n1]['successors'].append(n2)
-            # Aggiungi n1 ai predecessori di n2
             if n1 not in self.graph[n2]['predecessors']:
                 self.graph[n2]['predecessors'].append(n1)
                 
@@ -60,7 +57,6 @@ class GraphBuilder(Node):
         idx = 0
         
         for node_id, data in self.graph.items():
-            # 1. Marker Sfera per il Nodo
             sphere = Marker()
             sphere.header.frame_id = "map"
             sphere.header.stamp = self.get_clock().now().to_msg()
@@ -73,11 +69,10 @@ class GraphBuilder(Node):
             sphere.pose.position.z = 0.1
             sphere.pose.orientation.w = 1.0
             sphere.scale.x, sphere.scale.y, sphere.scale.z = 0.30, 0.30, 0.30
-            sphere.color = ColorRGBA(r=0.0, g=1.0, b=0.0, a=1.0) # Verde
+            sphere.color = ColorRGBA(r=0.0, g=1.0, b=0.0, a=1.0)
             marker_array.markers.append(sphere)
             idx += 1
             
-            # 2. Marker Testo per identificare il Nodo su RViz2
             text = Marker()
             text.header.frame_id = "map"
             text.header.stamp = self.get_clock().now().to_msg()
@@ -91,11 +86,10 @@ class GraphBuilder(Node):
             text.pose.orientation.w = 1.0
             text.scale.z = 0.3
             text.text = node_id
-            text.color = ColorRGBA(r=0.0, g=0.0, b=0.0, a=1.0) # Nero
+            text.color = ColorRGBA(r=0.0, g=0.0, b=0.0, a=1.0)
             marker_array.markers.append(text)
             idx += 1
 
-            # 3. Frecce per gli Archi Diretti (Successori)
             for succ in data['successors']:
                 arrow = Marker()
                 arrow.header.frame_id = "map"
@@ -105,10 +99,10 @@ class GraphBuilder(Node):
                 arrow.type = Marker.ARROW
                 arrow.action = Marker.ADD
                 arrow.pose.orientation.w = 1.0
-                arrow.scale.x = 0.05 # Spessore albero freccia
-                arrow.scale.y = 0.1  # Larghezza punta freccia
-                arrow.scale.z = 0.1  # Lunghezza punta freccia
-                arrow.color = ColorRGBA(r=0.0, g=0.5, b=1.0, a=0.8) # Azzurro
+                arrow.scale.x = 0.05
+                arrow.scale.y = 0.1
+                arrow.scale.z = 0.1
+                arrow.color = ColorRGBA(r=0.0, g=0.5, b=1.0, a=0.8)
                 
                 p_start = Point()
                 p_start.x, p_start.y, p_start.z = data['x'], data['y'], 0.1

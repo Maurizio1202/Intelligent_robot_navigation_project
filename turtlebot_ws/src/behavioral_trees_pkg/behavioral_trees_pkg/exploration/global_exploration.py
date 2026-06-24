@@ -4,14 +4,14 @@
 import py_trees
 import yaml
 import math
+import rclpy
+
 from collections import deque
 from geometry_msgs.msg import PoseStamped
 from visualization_msgs.msg import MarkerArray
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
-import rclpy
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
-
 from behavioral_trees_pkg.exploration.exploration_utils import publish_graph_state, get_closest_node, euler_to_quaternion
 
 _GLOBAL_GRAPH_CACHE = {'g1': {}, 'g2': {}, 'global': {}}
@@ -30,7 +30,6 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         self.blackboard.register_key(key="queued_path", access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key=BlackboardKeys.ACTIVE_NAV_GOAL.value, access=py_trees.common.Access.WRITE)
         
-        #Registriamo il flag sulla blackboard
         self.blackboard.register_key(key="global_exploration_initialized", access=py_trees.common.Access.READ)
         self.blackboard.register_key(key="global_exploration_initialized", access=py_trees.common.Access.WRITE)
 
@@ -45,16 +44,13 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         return True
 
     def update(self):
-        # 1. Controlla il flag dinamico sulla Blackboard
         if self.blackboard.exists("global_exploration_initialized") and self.blackboard.get("global_exploration_initialized"):
             return py_trees.common.Status.SUCCESS
 
-        # 2. Continua ad aspettare la posa iniziale solo come garanzia di avvio di AMCL
         if not self.blackboard.exists(BlackboardKeys.INITIAL_ROBOT_POSE.value) or not self.blackboard.get(BlackboardKeys.INITIAL_ROBOT_POSE.value):
             self.logger.warning("In attesa del topic /initialpose per l'avvio del sistema...")
             return py_trees.common.Status.RUNNING
 
-        # 3. Ottieni la posizione FISICA ATTUALE tramite TF (Fondamentale per i ricalcoli!)
         try:
             t = self.tf_buffer.lookup_transform('map', 'base_link', rclpy.time.Time())
             rx = t.transform.translation.x
@@ -78,7 +74,6 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
                 self.logger.error(f"Errore caricamento Grafi: {e}")
                 return py_trees.common.Status.FAILURE
 
-        # Azzera lo stato
         self.blackboard.set("active_graph", 1) 
         self.blackboard.set("visited_nodes", set())
         self.blackboard.set("queued_path", [])
@@ -86,7 +81,6 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         g1 = _GLOBAL_GRAPH_CACHE['g1']
         global_graph = _GLOBAL_GRAPH_CACHE['global']
         
-        # 4. Calcola il nodo più vicino alla posizione in cui si trova ORA
         closest_node_id = None
         min_dist = float('inf')
 
@@ -105,7 +99,6 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         self._set_target_pose(target_x, target_y, yaw)
         publish_graph_state(self.node, getattr(self, 'marker_pub', None), global_graph, set(), closest_node_id)
         
-        # 5. Salva il completamento sulla Blackboard
         self.blackboard.set("global_exploration_initialized", True)
         self.logger.info(f"Avvio/Riavvio Grafo Globale! Agganciato dinamicamente a: {closest_node_id} (Distanza: {min_dist:.2f}m)")
         return py_trees.common.Status.SUCCESS
@@ -127,7 +120,6 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
         super().__init__(name)
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         
-        # Niente registrazioni dizionari qui, solo stato!
         self.blackboard.register_key(key="active_graph", access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key="visited_nodes", access=py_trees.common.Access.WRITE)
         self.blackboard.register_key(key="current_graph_node_id", access=py_trees.common.Access.WRITE)
@@ -144,7 +136,6 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
         global _GLOBAL_GRAPH_CACHE
         active_graph_idx = self.blackboard.get("active_graph")
         
-        # Legge il grafo direttamente dalla cache di sistema
         current_graph = _GLOBAL_GRAPH_CACHE['g1'] if active_graph_idx == 1 else _GLOBAL_GRAPH_CACHE['g2']
         global_graph = _GLOBAL_GRAPH_CACHE['global']
         
@@ -161,7 +152,6 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
         
         publish_graph_state(self.node, getattr(self, 'marker_pub', None), global_graph, visited, current_id)
 
-        # TRANSIZIONE DINAMICA TRA GRAFI
         if len(visited) >= len(current_graph):
             if active_graph_idx == 1:
                 self.logger.info("🟢 Grafo 1 Completato! Ricerca punto di aggancio nel Grafo 2...")
@@ -183,14 +173,12 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
                 self._update_and_set_target(current_id, next_id, global_graph)
                 return py_trees.common.Status.SUCCESS
 
-        # Percorsi forzati (Coda BFS)
         if queued_path:
             next_id = queued_path.pop(0)
             self.blackboard.set("queued_path", queued_path)
             self._update_and_set_target(current_id, next_id, global_graph)
             return py_trees.common.Status.SUCCESS
 
-        # Navigazione normale usando i Successori del grafo attivo
         successors = current_graph[current_id].get('successors', [])
         unvisited_successors = [n for n in successors if n not in visited]
 
@@ -199,7 +187,6 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
             self._update_and_set_target(current_id, next_id, global_graph)
             return py_trees.common.Status.SUCCESS
         
-        # Vicolo Cieco (BFS Recovery)
         self.logger.info(f"Vicolo cieco in {current_id}. Ricalcolo BFS per trovare un nodo non visitato...")
         path_to_unvisited = self._bfs_find_nearest_unvisited(current_id, current_graph, visited)
         

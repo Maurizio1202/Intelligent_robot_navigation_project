@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import rclpy
 import py_trees
 import math
+
 from geometry_msgs.msg import PoseStamped
 from visualization_msgs.msg import MarkerArray
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
-import rclpy
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
-
 from behavioral_trees_pkg.exploration.exploration_utils import euler_to_quaternion, get_yaw_from_quaternion, publish_graph_state, get_closest_node
 
 _ZONE_CACHE = {}
@@ -135,7 +135,7 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
     def _end_zone(self, status):
         """Funzione di supporto per terminare pulitamente l'esplorazione della zona"""
         self.blackboard.set(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, False)
-        self.blackboard.set("active_zone_name", "") # Resetta per la prossima volta
+        self.blackboard.set("active_zone_name", "")
         self.blackboard.set("global_exploration_initialized", False)
         return status
 
