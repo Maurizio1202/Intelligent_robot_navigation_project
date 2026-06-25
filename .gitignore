@@ -1,3 +1,6 @@
-turtlebot_ws/build
-turtlebot_ws/install
-turtlebot_ws/log
+
+build/
+install/
+log/
+
+__pycache__/
