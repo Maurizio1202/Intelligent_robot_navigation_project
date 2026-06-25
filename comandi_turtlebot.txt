@@ -19,3 +19,5 @@ ros2 launch turtlebot4_viz view_robot.launch.py
 ros2 run behavioral_trees_pkg aruco_tf_bridge
 ros2 run behavioral_trees_pkg main_tree
 
+ros2 launch behavioral_trees_pkg launch_project.launch.py
+
