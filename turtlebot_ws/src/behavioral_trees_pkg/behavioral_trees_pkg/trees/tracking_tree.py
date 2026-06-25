@@ -36,14 +36,14 @@ def build_tracking_tree() -> py_trees.behaviour.Behaviour:
     
     reset_zone_name = SetBlackboardVariable(
         name="Local Search Reset Zone Node",
-        variable_name="active_zone_name",
+        variable_name=BlackboardKeys.ACTIVE_ZONE_NAME.value,
         variable_value="",
         overwrite=True
     )
 
     reset_global_init = SetBlackboardVariable(
         name="Local Search Reset Global Init Node",
-        variable_name="global_exploration_initialized",
+        variable_name=BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value,
         variable_value=False,
         overwrite=True
     )
