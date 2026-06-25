@@ -1,8 +1,8 @@
 # Spegnimento (robot deve essere undockato)
-ros2 service call /robot_power irobot_create_msgs/srv/RobotPower {}
+ros2 service call /robot_power irobot_create_msgs/srv/RobotPower
 
 # Camera mentre robot dockato
-ros2 service call /oakd/start_camera std_srvs/srv/Trigger {}
+ros2 service call /oakd/start_camera std_srvs/srv/Trigger 
 
 # Sincronizzazione
 sudo ntpdate ntp.unisa.it
@@ -10,8 +10,6 @@ sudo ntpdate ntp.unisa.it
 # Restart dei servizi
 cd turtlebot4/scripts
 bash turtlebot4_restart_services.bash 192.168.0.54
-
-Tempo di caricamento totale intorno alle 2 ore e mezza
 
 cd turtlebot4/diem_turtlebot_ws/src/map/
 ros2 launch turtlebot4_navigation localization.launch.py map:=diem_map.yaml
@@ -21,12 +19,3 @@ ros2 launch turtlebot4_viz view_robot.launch.py
 ros2 run behavioral_trees_pkg aruco_tf_bridge
 ros2 run behavioral_trees_pkg main_tree
 
-
-
-ros2 launch turtlebot4_navigation localization.launch.py map:=/home/thatsrux/Scrivania/Intelligent_robot_navigation_project/turtlebot_ws/src/map/diem_map.yaml
-
-ros2 launch turtlebot4_navigation nav2.launch.py
-
-ros2 launch turtlebot4_viz view_robot.launch.py
-
-Settare 2D Estimate Pose

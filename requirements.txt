@@ -8,6 +8,3 @@ rosdep update
 
 # Installa tutte le dipendenze mancanti basate sulla cartella 'src'
 rosdep install --from-paths src --ignore-src -r -y
-
-# Kalman Filter
-pip install filterpy
