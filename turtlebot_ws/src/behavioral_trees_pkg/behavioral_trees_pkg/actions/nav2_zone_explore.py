@@ -12,7 +12,17 @@ from behavioral_trees_pkg.actions.action_client_interface import ActionClientInt
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
 class Nav2ZoneExplore(ActionClientInterface):
+
+    """
+    Comportamento per l'esplorazione locale di una zona utilizzando Nav2.
+    """
+
     def __init__(self, name="Local Nav2 Zone Exploration"):
+
+        """
+        Inizializza il comportamento per l'esplorazione locale di una zona utilizzando Nav2.
+        """
+
         super().__init__(name, NavigateToPose, '/navigate_to_pose')
         
         self.pose_key = BlackboardKeys.ACTIVE_NAV_GOAL.value
@@ -26,12 +36,22 @@ class Nav2ZoneExplore(ActionClientInterface):
         self.current_target_node = None
     
     def setup(self, **kwargs):
+
+        """
+        Configura il comportamento per l'esplorazione locale di una zona utilizzando Nav2.
+        """
+
         super().setup(**kwargs)
         self.tf_listener = TransformListener(self.tf_buffer, self.node)
         self.cec_client = self.node.create_client(ClearEntireCostmap, '/global_costmap/clear_entirely_global_costmap')
         return True
     
     def update(self) -> py_trees.common.Status:
+
+        """
+        Aggiorna lo stato del comportamento per l'esplorazione locale di una zona utilizzando Nav2.
+        """
+
         target_pose = self.blackboard.get(self.pose_key)
         node_id = self.blackboard.get(BlackboardKeys.CURRENT_ZONE_NODE_ID.value)
 
@@ -53,6 +73,11 @@ class Nav2ZoneExplore(ActionClientInterface):
         return super().update()
     
     def _generate_goal_msg(self):
+
+        """
+        Genera il messaggio del goal da inviare all'ActionServer ROS2.
+        """
+        
         target_pose = self.blackboard.get(self.pose_key)
         target_node = self.blackboard.get(BlackboardKeys.CURRENT_ZONE_NODE_ID.value)
 

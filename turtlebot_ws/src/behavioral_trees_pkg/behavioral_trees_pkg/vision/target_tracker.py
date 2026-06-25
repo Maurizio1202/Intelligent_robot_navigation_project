@@ -2,12 +2,23 @@
 # -*- coding: utf-8 -*-
 
 import numpy as np
+
 from filterpy.kalman import KalmanFilter
 from scipy.linalg import block_diag
 from filterpy.common import Q_discrete_white_noise
 
 class TargetTracker:
+
+    """
+    Classe che implementa un tracker di target utilizzando un filtro di Kalman per stimare la posizione e la velocità di un target in movimento.
+    """
+
     def __init__(self, process_variance=0.5, measurement_variance=0.05):
+
+        """
+        Inizializza il tracker di target.
+        """
+
         self.kf = KalmanFilter(dim_x=4, dim_z=2)
         
         self.kf.F = np.array([
@@ -34,12 +45,22 @@ class TargetTracker:
         self.is_initialized = False
 
     def reset(self):
+
+        """
+        Resetta il tracker di target.
+        """
+
         self.kf.x = np.zeros((4, 1))
         self.kf.P = np.eye(4) * 1000.
         self.last_timestamp = None
         self.is_initialized = False
 
     def predict(self, current_timestamp):
+
+        """
+        Esegue la predizione dello stato del target utilizzando il filtro di Kalman.
+        """
+        
         if not self.is_initialized:
             return None
 
@@ -59,6 +80,11 @@ class TargetTracker:
         return self.get_position()
 
     def update(self, z_x, z_y, current_timestamp):
+
+        """
+        Aggiorna lo stato del target utilizzando le misure di posizione.
+        """
+
         if not self.is_initialized:
             self.kf.x = np.array([[z_x], [z_y], [0.], [0.]])
             self.last_timestamp = current_timestamp
@@ -73,7 +99,17 @@ class TargetTracker:
         return self.get_position()
 
     def get_position(self):
+
+        """
+        Restituisce la posizione stimata del target.
+        """
+
         return self.kf.x[0, 0], self.kf.x[1, 0]
 
     def get_velocity(self):
+
+        """
+        Restituisce la velocità stimata del target.
+        """
+        
         return self.kf.x[2, 0], self.kf.x[3, 0]

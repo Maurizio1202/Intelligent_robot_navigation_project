@@ -8,6 +8,11 @@ from behavioral_trees_pkg.exploration.local_exploration import InitLocalSearch, 
 from behavioral_trees_pkg.actions.nav2_zone_explore import Nav2ZoneExplore
 
 def build_local_search_tree() -> py_trees.behaviour.Behaviour:
+
+    """
+    Costruisce l'albero comportamentale per la ricerca locale del robot.
+    """
+
     root = Sequence(name="Local Search Tree", memory=False)
     
     init_search = InitLocalSearch(name="Local Search Init Node")
@@ -17,4 +22,5 @@ def build_local_search_tree() -> py_trees.behaviour.Behaviour:
     get_next = GetNextZoneNode(name="Local Search Get Next Node")
     
     root.add_children([init_search, nav_zone, get_next])
+    
     return root

@@ -12,10 +12,22 @@ from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
 from behavioral_trees_pkg.exploration.exploration_utils import euler_to_quaternion, get_yaw_from_quaternion, publish_graph_state, get_closest_node
 
-_ZONE_CACHE = {}
+# Cache globale per le zone caricate dai file YAML, per evitare ricaricamenti ripetuti durante l'esplorazione locale.
+_ZONE_CACHE = {}    
 
 class InitLocalSearch(py_trees.behaviour.Behaviour):
+
+    """
+    Nodo del comportamento per l'inizializzazione della ricerca locale.
+    Determina la zona più vicina al target perso e seleziona il nodo iniziale per l'esplorazione locale.
+    """
+
     def __init__(self, name="Local Search Initialization"):
+
+        """
+        Inizializza il nodo del comportamento e registra le chiavi della blackboard necessarie.
+        """
+
         super().__init__(name)
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(key=BlackboardKeys.ACTIVE_ZONE_NAME.value, access=py_trees.common.Access.READ)
@@ -30,6 +42,11 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
         self.tf_listener = None
 
     def setup(self, **kwargs):
+
+        """
+        Configura il nodo del comportamento, inizializzando il listener TF e il publisher dei marker.
+        """
+
         self.node = kwargs.get('node')
         self.tf_listener = TransformListener(self.tf_buffer, self.node)
         if self.node:
@@ -37,6 +54,11 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
         return True
 
     def update(self):
+
+        """
+        Esegue l'aggiornamento del nodo del comportamento, determinando la zona più vicina al target perso e selezionando il nodo iniziale per l'esplorazione locale.
+        """
+
         current_zone = self.blackboard.get(BlackboardKeys.ACTIVE_ZONE_NAME.value)
         if current_zone:  
             return py_trees.common.Status.SUCCESS
@@ -112,7 +134,17 @@ class InitLocalSearch(py_trees.behaviour.Behaviour):
         return py_trees.common.Status.SUCCESS
 
 class GetNextZoneNode(py_trees.behaviour.Behaviour):
+
+    """
+    Nodo del comportamento per determinare il prossimo nodo da visitare all'interno della zona attuale. 
+    Seleziona il nodo successivo in base ai nodi successori non visitati e alla direzione del target perso.
+    """
     def __init__(self, name="Get Next Zone Node"):
+
+        """
+        Inizializza il nodo del comportamento e registra le chiavi della blackboard necessarie.
+        """
+
         super().__init__(name)
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         self.blackboard.register_key(key=BlackboardKeys.TARGET_POSE.value, access=py_trees.common.Access.READ)
@@ -127,18 +159,34 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
         self.blackboard.register_key(key=BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value, access=py_trees.common.Access.WRITE)
 
     def setup(self, **kwargs):
+
+        """
+        Configura il nodo del comportamento, inizializzando il publisher dei marker.
+        """
+
         self.node = kwargs.get('node')
         if self.node:
             self.marker_pub = self.node.create_publisher(MarkerArray, '/local_exploration_graph', 10)
         return True
 
     def _end_zone(self, status):
+
+        """
+        Termina l'esplorazione della zona attuale, resettando le chiavi della blackboard e pubblicando lo stato finale del grafo.
+        """
+
         self.blackboard.set(BlackboardKeys.LOCAL_EXPLORATION_PENDING.value, False)
         self.blackboard.set(BlackboardKeys.ACTIVE_ZONE_NAME.value, "")
         self.blackboard.set(BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value, False)
         return status
 
     def update(self):
+
+        """
+        Esegue l'aggiornamento del nodo del comportamento, determinando il prossimo nodo da visitare all'interno della zona attuale.
+        Seleziona il nodo successivo in base ai nodi successori non visitati e alla direzione del target perso.
+        """
+
         zone_name = self.blackboard.get(BlackboardKeys.ACTIVE_ZONE_NAME.value)
         visited = self.blackboard.get(BlackboardKeys.ACTIVE_ZONE_VISITED.value)
         current_id = self.blackboard.get(BlackboardKeys.CURRENT_ZONE_NODE_ID.value)
@@ -194,6 +242,11 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
         return py_trees.common.Status.SUCCESS
 
     def _select_by_cosine_similarity(self, current_id, unvisited_nodes, graph):
+
+        """
+        Seleziona il nodo successivo tra i nodi non visitati in base alla massima similarità coseno con la direzione del target perso.
+        """
+
         target_pose = self.blackboard.get(BlackboardKeys.TARGET_POSE.value)
         
         if target_pose is None:
@@ -239,6 +292,11 @@ class GetNextZoneNode(py_trees.behaviour.Behaviour):
         return best_node
 
     def _fallback_bfs(self, start_id, current_graph, visited):
+
+        """
+        Esegue una ricerca in ampiezza (BFS) per trovare il percorso più breve verso il nodo non visitato più vicino.
+        """
+        
         from collections import deque
         queue = deque([[start_id]])
         seen = {start_id}

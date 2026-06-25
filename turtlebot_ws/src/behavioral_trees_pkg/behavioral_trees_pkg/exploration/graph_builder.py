@@ -10,7 +10,18 @@ from visualization_msgs.msg import Marker, MarkerArray
 from std_msgs.msg import ColorRGBA
 
 class GraphBuilder(Node):
+
+    """
+    Nodo ROS2 per la costruzione interattiva di un grafo diretto.
+    Permette di aggiungere nodi cliccando su RViz2 e di creare archi tra i nodi tramite comandi da terminale.
+    """
+
     def __init__(self):
+
+        """
+        Inizializza il nodo ROS2, i publisher e le strutture dati per il grafo.
+        """
+
         super().__init__('graph_builder')
 
         self.sub = self.create_subscription(PointStamped, '/clicked_point', self.click_callback, 10)
@@ -28,6 +39,11 @@ class GraphBuilder(Node):
         self.get_logger().info("============================================")
 
     def click_callback(self, msg):
+
+        """
+        Callback per la gestione dei clic su RViz2. Aggiunge un nuovo nodo al grafo con le coordinate del punto cliccato.
+        """
+        
         self.node_count += 1
         node_id = f"n{self.node_count}"
         
@@ -41,6 +57,11 @@ class GraphBuilder(Node):
         self.publish_markers()
 
     def add_edge(self, n1, n2):
+
+        """
+        Aggiunge un arco diretto tra due nodi nel grafo.
+        """
+
         if n1 in self.graph and n2 in self.graph:
             if n2 not in self.graph[n1]['successors']:
                 self.graph[n1]['successors'].append(n2)
@@ -53,6 +74,11 @@ class GraphBuilder(Node):
             print("[ERRORE] Uno o entrambi i nodi specificati non esistono!")
 
     def publish_markers(self):
+
+        """
+        Pubblica i marker per visualizzare i nodi e gli archi del grafo in RViz2.
+        """
+
         marker_array = MarkerArray()
         idx = 0
         
@@ -116,12 +142,22 @@ class GraphBuilder(Node):
         self.marker_pub.publish(marker_array)
 
     def save_graph(self, filename="graphs/graph.yaml"):
+
+        """
+        Salva il grafo corrente in un file YAML.
+        """
+
         output = {"graph": self.graph}
         with open(filename, 'w') as f:
             yaml.dump(output, f, default_flow_style=False)
         print(f"[SALVATO] Grafo scritto con successo in: {filename}")
 
 def console_loop(node):
+
+    """
+    Loop per la gestione dei comandi da terminale.
+    """
+
     while rclpy.ok():
         try:
             cmd = input("\nInserisci comando > ").strip().split()
@@ -144,6 +180,11 @@ def console_loop(node):
     sys.exit(0)
 
 def main():
+
+    """
+    Funzione principale per lanciare il nodo GraphBuilder e il loop dei comandi da terminale.
+    """
+    
     rclpy.init()
     node = GraphBuilder()
     threading.Thread(target=console_loop, args=(node,), daemon=True).start()

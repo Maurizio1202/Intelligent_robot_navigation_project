@@ -9,6 +9,11 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
 
+    """
+    Genera la descrizione del launch per il progetto di navigazione intelligente del TurtleBot4.
+    Include i lanci per la localizzazione, la navigazione, la visualizzazione e i nodi specifici del pacchetto behavioral_trees_pkg.
+    """
+
     pkg_share = get_package_share_directory('behavioral_trees_pkg')
 
     workspace_root = os.path.abspath(os.path.join(pkg_share, '../../../..'))

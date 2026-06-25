@@ -11,6 +11,11 @@ from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 from behavioral_trees_pkg.actions.nav2_follow import Nav2Follow
 
 def build_tracking_tree() -> py_trees.behaviour.Behaviour:
+
+    """
+    Costruisce l'albero comportamentale per il tracking del robot.
+    """
+    
     tracking_root = Sequence(name="Follow Target Tree", memory=False)
 
     check_target_visible = CheckBlackboardVariableValue(

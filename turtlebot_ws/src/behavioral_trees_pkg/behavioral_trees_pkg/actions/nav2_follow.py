@@ -4,19 +4,24 @@
 import math
 import rclpy
 import py_trees
+
 from geometry_msgs.msg import Quaternion
 from nav2_msgs.action import NavigateToPose
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
-
 from behavioral_trees_pkg.actions.action_client_interface import ActionClientInterface
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
-FOLLOW_DISTANCE   = 0.3   # [m]  stop quando sei già abbastanza vicino
-REPLAN_INTERVAL   = 0.1   # [s]  quanto spesso mandi un nuovo goal (preempt)
-MIN_DELTA         = 0.02  # [m]  sotto questa soglia di spostamento del target non rimandiamo
+FOLLOW_DISTANCE   = 0.3   # [m]  Stop quando robot abbastanza vicino al target
+REPLAN_INTERVAL   = 0.1   # [s]  Quanto spesso viene inviato un nuovo goal (logica preempt)
+MIN_DELTA         = 0.02  # [m]  Spostamento minimo del target per inviare un nuovo goal
 
 def _yaw_to_quaternion(yaw: float) -> Quaternion:
+
+    """
+    Converte un angolo di yaw in un oggetto Quaternion.
+    """
+
     q = Quaternion()
     q.z = math.sin(yaw / 2.0)
     q.w = math.cos(yaw / 2.0)
@@ -24,7 +29,17 @@ def _yaw_to_quaternion(yaw: float) -> Quaternion:
 
 
 class Nav2Follow(ActionClientInterface):
+
+    """
+    Comportamento per seguire un target in movimento utilizzando Nav2.
+    """
+
     def __init__(self, name="Target Folliwing Nav2"):
+
+        """
+        Inizializza il comportamento per seguire un target in movimento utilizzando Nav2.
+        """
+
         super().__init__(name, NavigateToPose, "/navigate_to_pose")
 
         self.tf_buffer   = Buffer()
@@ -40,18 +55,33 @@ class Nav2Follow(ActionClientInterface):
         self._last_goal_xy = None
 
     def setup(self, **kwargs):
+
+        """
+        Configura il comportamento per seguire un target in movimento utilizzando Nav2.
+        """
+
         super().setup(**kwargs)
         self.tf_listener = TransformListener(self.tf_buffer, self.node)
         self.logger.info(f"[{self.name}] TF2 Listener inizializzato.")
         return True
 
     def initialise(self):
+
+        """
+        Inizializza il comportamento per seguire un target in movimento utilizzando Nav2.
+        """
+
         super().initialise()
         self._last_replan_time = None
         self._last_goal_xy     = None
         self.logger.info(f"[{self.name}] 🚀 Avvio following con preemption ogni {REPLAN_INTERVAL}s.")
 
     def update(self) -> py_trees.common.Status:
+
+        """
+        Aggiorna lo stato del comportamento per seguire un target in movimento utilizzando Nav2.
+        """
+
         status = super().update()
 
         if status == py_trees.common.Status.RUNNING:
@@ -78,6 +108,10 @@ class Nav2Follow(ActionClientInterface):
         return status
 
     def _generate_goal_msg(self):
+
+        """
+        Genera il messaggio del goal da inviare all'ActionServer ROS2.
+        """
         
         try:
             target_pose = self.blackboard.get(BlackboardKeys.TARGET_POSE.value)
@@ -127,6 +161,11 @@ class Nav2Follow(ActionClientInterface):
         return goal_msg
 
     def _goal_has_moved(self, new_goal) -> bool:
+
+        """
+        Controlla se il nuovo goal è sufficientemente distante dall'ultimo goal inviato.
+        """
+
         if self._last_goal_xy is None:
             return True
         gx = new_goal.pose.pose.position.x
@@ -138,6 +177,11 @@ class Nav2Follow(ActionClientInterface):
         return delta >= MIN_DELTA
 
     def _send_new_goal(self, goal_msg):
+
+        """
+        Invia un nuovo goal all'ActionServer ROS2.
+        """
+        
         if self._action_client is None or not self._action_client.server_is_ready():
             self.logger.warning(f"[{self.name}] Action server non disponibile per preempt.")
             return

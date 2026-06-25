@@ -18,10 +18,22 @@ from tf2_ros.transform_listener import TransformListener
 from behavioral_trees_pkg.vision.target_tracker import TargetTracker
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 
-TARGET_ID = 0
+# ID dello specifico marker ArUco da rilevare
+TARGET_ID = 0 
 
 class TargetDetector(Node):
+
+    """
+    Nodo ROS2 per il rilevamento di un marker ArUco specifico e la pubblicazione della sua posizione globale.
+    Utilizza un filtro di Kalman per stimare la posizione del marker anche quando non è visibile.
+    """
+
     def __init__(self):
+
+        """
+        Inizializza il nodo ROS2, le sottoscrizioni e le pubblicazioni necessarie.
+        """
+
         super().__init__('target_detector')
 
         self.marker_size_meters = 0.18
@@ -64,12 +76,22 @@ class TargetDetector(Node):
         self.get_logger().info('Nodo Visione + Kalman avviato!')
 
     def camera_info_callback(self, msg):
+
+        """
+        Callback per il messaggio CameraInfo. Estrae i parametri della fotocamera necessari per la stima della distanza.
+        """
+
         self.fx = msg.k[0]
         self.cx = msg.k[2]
         self.camera_frame_id = msg.header.frame_id
 
 
     def _publish_marker(self, x, y, marker_id, r, g, b, stamp):
+
+        """
+        Pubblica un marker visivo in RViz per rappresentare la posizione stimata del target.
+        """
+
         marker = Marker()
         marker.header.frame_id = "map"
         marker.header.stamp = stamp
@@ -91,6 +113,11 @@ class TargetDetector(Node):
         self.marker_pub.publish(marker)
 
     def image_callback(self, msg):
+
+        """
+        Callback per il messaggio CompressedImage. Rileva il marker ArUco e aggiorna la posizione stimata.
+        """
+
         if self.fx is None: return
 
         try:
@@ -193,6 +220,11 @@ class TargetDetector(Node):
         cv2.waitKey(1)
 
     def _publish_global_pose(self, x, y, current_time, vx=0.0, vy=0.0):
+
+        """
+        Pubblica la posizione stimata del target come PoseStamped nel frame globale 'map'.
+        """
+
         pose = PoseStamped()
         pose.header.frame_id = 'map'
         pose.header.stamp = current_time.to_msg()
@@ -210,6 +242,11 @@ class TargetDetector(Node):
         self.pose_pub.publish(pose)
 
 def main(args=None):
+
+    """
+    Funzione principale per avviare il nodo ROS2 TargetDetector.
+    """
+    
     rclpy.init(args=args)
     node = TargetDetector()
     try:

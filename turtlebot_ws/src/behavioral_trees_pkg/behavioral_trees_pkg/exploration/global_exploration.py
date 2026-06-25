@@ -14,10 +14,21 @@ from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
 from behavioral_trees_pkg.exploration.exploration_utils import publish_graph_state, get_closest_node, euler_to_quaternion
 
-_GLOBAL_GRAPH_CACHE = {'g1': {}, 'g2': {}, 'global': {}}
+# Cache globale per i grafi caricati, evitando ricaricamenti ridondanti da file YAML.
+_GLOBAL_GRAPH_CACHE = {'g1': {}, 'g2': {}, 'global': {}}    
 
 class InitGraphExploration(py_trees.behaviour.Behaviour):
+
+    """
+    Inizializza l'esplorazione globale caricando i grafi da file YAML e impostando il nodo corrente più vicino alla posizione iniziale del robot.
+    """
+
     def __init__(self, name="Global Graph Initialization", file_g1="graphs/graph1.yaml", file_g2="graphs/graph2.yaml", **kwargs):
+
+        """
+        Inizializza il comportamento con i percorsi dei file dei grafi e prepara la blackboard per la gestione dello stato dell'esplorazione.
+        """
+
         super().__init__(name)
         self.file_g1 = file_g1
         self.file_g2 = file_g2
@@ -37,6 +48,11 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         self.tf_listener = None
 
     def setup(self, **kwargs):
+
+        """
+        Configura il comportamento, inizializzando il listener TF e il publisher per la visualizzazione del grafo in RViz.
+        """
+
         self.node = kwargs.get('node')
         self.tf_listener = TransformListener(self.tf_buffer, self.node)
         if self.node:
@@ -44,6 +60,11 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         return True
 
     def update(self):
+
+        """
+        Aggiorna lo stato del comportamento, verificando se l'esplorazione globale è già inizializzata, caricando i grafi se necessario e impostando il nodo corrente più vicino alla posizione iniziale del robot.
+        """
+
         if self.blackboard.exists(BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value) and self.blackboard.get(BlackboardKeys.GLOBAL_EXPLORATION_INITIALIZED.value):
             return py_trees.common.Status.SUCCESS
 
@@ -104,6 +125,11 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         return py_trees.common.Status.SUCCESS
 
     def _set_target_pose(self, x, y, yaw):
+
+        """
+        Imposta la destinazione di navigazione attiva sulla blackboard, calcolando la posa del robot in base alle coordinate e all'orientamento forniti.
+        """
+
         pose = PoseStamped()
         pose.header.frame_id = 'map'
         pose.pose.position.x = x
@@ -116,7 +142,17 @@ class InitGraphExploration(py_trees.behaviour.Behaviour):
         self.blackboard.set(BlackboardKeys.ACTIVE_NAV_GOAL.value, pose)
 
 class GetNextGraphNode(py_trees.behaviour.Behaviour):
+
+    """
+    Determina il prossimo nodo da visitare nel grafo attivo, aggiornando la blackboard con il nodo corrente, i nodi visitati e la destinazione di navigazione.
+    """
+
     def __init__(self, name="Get Next Graph Node"):
+        
+        """
+        Inizializza il comportamento, registrando le chiavi della blackboard necessarie per la gestione dello stato dell'esplorazione.
+        """
+
         super().__init__(name)
         self.blackboard = py_trees.blackboard.Client(name=self.name)
         
@@ -127,12 +163,22 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
         self.blackboard.register_key(key=BlackboardKeys.ACTIVE_NAV_GOAL.value, access=py_trees.common.Access.WRITE)
 
     def setup(self, **kwargs):
+
+        """
+        Configura il comportamento, impostando il nodo ROS e il publisher per la visualizzazione del grafo in RViz.
+        """
+
         self.node = kwargs.get('node')
         if self.node:
             self.marker_pub = self.node.create_publisher(MarkerArray, '/exploration_graph_markers', 10)
         return True
 
     def update(self):
+
+        """
+        Aggiorna lo stato del comportamento, determinando il prossimo nodo da visitare nel grafo attivo e aggiornando la blackboard con le informazioni pertinenti.
+        """
+
         global _GLOBAL_GRAPH_CACHE
         active_graph_idx = self.blackboard.get(BlackboardKeys.ACTIVE_GRAPH.value)
         
@@ -199,6 +245,11 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
         return py_trees.common.Status.FAILURE
 
     def _update_and_set_target(self, current_id, next_id, global_graph):
+
+        """
+        Aggiorna la blackboard con il prossimo nodo da visitare e imposta la destinazione di navigazione attiva.
+        """
+
         self.blackboard.set(BlackboardKeys.CURRENT_GRAPH_NODE_ID.value, next_id)
         
         start_x = global_graph[current_id]['x']
@@ -222,6 +273,11 @@ class GetNextGraphNode(py_trees.behaviour.Behaviour):
         self.logger.info(f"Prossima destinazione: {next_id}")
 
     def _bfs_find_nearest_unvisited(self, start_id, current_graph, visited):
+
+        """
+        Esegue una ricerca in ampiezza (BFS) per trovare il percorso più breve verso il nodo non visitato più vicino.
+        """
+        
         queue = deque([[start_id]])
         seen = {start_id}
 

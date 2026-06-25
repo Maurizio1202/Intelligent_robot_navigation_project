@@ -10,7 +10,16 @@ from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
 class ActionClientInterface(py_trees.behaviour.Behaviour):
 
+    """
+    Interfaccia per l'invio di goal a un ActionServer ROS2.
+    """
+
     def __init__(self, name: str, action_type, action_name: str):
+
+        """
+        Inizializza l'interfaccia per l'invio di goal a un ActionServer ROS2.
+        """
+
         super().__init__(name)
         self.action_type   = action_type
         self.action_name   = action_name
@@ -23,6 +32,11 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         self._sending        = False
 
     def setup(self, **kwargs):
+
+        """
+        Configura l'interfaccia per l'invio di goal a un ActionServer ROS2.
+        """
+
         self.node = kwargs.get("node")
         if self.node is None:
             raise RuntimeError(f"[{self.name}] Nessun nodo ROS passato a setup()!")
@@ -31,6 +45,11 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         return True
 
     def update(self) -> py_trees.common.Status:
+
+        """
+        Aggiorna lo stato dell'interfaccia per l'invio di goal a un ActionServer ROS2.
+        """
+
         if not self._sending and self._goal_handle is None:
             goal_msg = self._generate_goal_msg()
             
@@ -53,22 +72,42 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         return self._interpret_result(status)
 
     def terminate(self, new_status: py_trees.common.Status):
+
+        """
+        Termina l'interfaccia per l'invio di goal a un ActionServer ROS2.
+        """
+
         if self._goal_handle is not None and new_status != py_trees.common.Status.RUNNING:
             self.logger.info(f"[{self.name}] Interrupt → cancello goal su Nav2")
             self.cancel_goal()
         super().terminate(new_status)
 
     def cancel_goal(self):
+
+        """
+        Cancella il goal inviato all'ActionServer ROS2.
+        """
+
         if self._goal_handle is not None:
             self._cancel_future = self._goal_handle.cancel_goal_async()
             self._cancel_future.add_done_callback(self._cancel_done_callback)
 
     def _dispatch_goal(self, goal_msg):
+
+        """
+        Invia il goal all'ActionServer ROS2.
+        """
+
         self._sending = True
         self._goal_future = self._action_client.send_goal_async(goal_msg)
         self._goal_future.add_done_callback(self._goal_response_callback)
 
     def _goal_response_callback(self, future):
+
+        """
+        Callback per la risposta al goal inviato.
+        """
+
         self._goal_handle = future.result()
         self._sending = False
 
@@ -81,10 +120,20 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         self._result_future = self._goal_handle.get_result_async()
 
     def _cancel_done_callback(self, future):
+
+        """
+        Callback per la conferma di cancellazione del goal.
+        """
+
         self.logger.info(f"[{self.name}] Cancellazione confermata")
         self._reset_state()
 
     def _reset_state(self):
+
+        """
+        Resetta lo stato dell'interfaccia per l'invio di goal a un ActionServer ROS2.
+        """
+
         self._goal_handle   = None
         self._goal_future   = None
         self._result_future = None
@@ -92,14 +141,29 @@ class ActionClientInterface(py_trees.behaviour.Behaviour):
         self._sending       = False
 
     def _interpret_result(self, status: int) -> py_trees.common.Status:
+
+        """
+        Interpreta lo stato del risultato del goal inviato all'ActionServer ROS2.
+        """
+
         if status == GoalStatus.STATUS_SUCCEEDED:
             return py_trees.common.Status.SUCCESS
         return py_trees.common.Status.FAILURE
 
     def _generate_goal_msg(self):
+
+        """
+        Genera il messaggio del goal da inviare all'ActionServer ROS2.
+        """
+
         raise NotImplementedError(f"[{self.name}] Implementa _generate_goal_msg()!")
     
     def _is_target_safe_on_costmap(self, target_pose: PoseStamped) -> bool:
+
+        """
+        Controlla se il target è sicuro sulla costmap globale.
+        """
+        
         costmap_key = BlackboardKeys.GLOBAL_COSTMAP.value
         
         if not self.blackboard.exists(costmap_key):

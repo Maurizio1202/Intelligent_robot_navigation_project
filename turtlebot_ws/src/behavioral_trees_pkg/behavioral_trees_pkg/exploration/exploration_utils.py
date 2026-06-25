@@ -2,11 +2,17 @@
 # -*- coding: utf-8 -*-
 
 import math
+
 from visualization_msgs.msg import Marker, MarkerArray
 from std_msgs.msg import ColorRGBA
 from geometry_msgs.msg import Point
 
 def euler_to_quaternion(yaw, pitch=0, roll=0):
+
+    """
+    Conversione da angoli di Eulero (yaw, pitch, roll) a quaternioni (qx, qy, qz, qw).
+    """
+
     qx = math.sin(roll/2) * math.cos(pitch/2) * math.cos(yaw/2) - math.cos(roll/2) * math.sin(pitch/2) * math.sin(yaw/2)
     qy = math.cos(roll/2) * math.sin(pitch/2) * math.cos(yaw/2) + math.sin(roll/2) * math.cos(pitch/2) * math.sin(yaw/2)
     qz = math.cos(roll/2) * math.cos(pitch/2) * math.sin(yaw/2) - math.sin(roll/2) * math.sin(pitch/2) * math.cos(yaw/2)
@@ -14,11 +20,21 @@ def euler_to_quaternion(yaw, pitch=0, roll=0):
     return [qx, qy, qz, qw]
 
 def get_yaw_from_quaternion(q):
+
+    """
+    Estrae l'angolo di yaw da un quaternione.
+    """
+
     siny_cosp = 2 * (q.w * q.z + q.x * q.y)
     cosy_cosp = 1 - 2 * (q.y * q.y + q.z * q.z)
     return math.atan2(siny_cosp, cosy_cosp)
 
 def publish_graph_state(node, marker_pub, global_graph, visited, current_id):
+
+    """
+    Pubblica lo stato del grafo globale come MarkerArray per la visualizzazione in RViz.
+    """
+
     if not marker_pub or not node:
         return
 
@@ -96,6 +112,11 @@ def publish_graph_state(node, marker_pub, global_graph, visited, current_id):
     marker_pub.publish(marker_array)
 
 def get_closest_node(reference, target_graph, global_graph=None):
+
+    """
+    Restituisce l'ID del nodo più vicino a una posizione di riferimento.
+    """
+    
     if isinstance(reference, str) and global_graph is not None:
         curr_x = global_graph[reference]['x']
         curr_y = global_graph[reference]['y']

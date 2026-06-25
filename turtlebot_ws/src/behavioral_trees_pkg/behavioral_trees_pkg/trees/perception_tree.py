@@ -7,9 +7,15 @@ import std_msgs.msg
 import geometry_msgs.msg
 import nav_msgs.msg
 import rclpy
+
 from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
 def build_perception_tree() -> py_trees.behaviour.Behaviour:
+
+    """
+    Costruisce l'albero comportamentale per la percezione del robot.
+    """
+
     perception_root = py_trees.composites.Parallel(
         name="Perception Tree",
         policy=py_trees.common.ParallelPolicy.SuccessOnAll(synchronise=False),
@@ -52,4 +58,5 @@ def build_perception_tree() -> py_trees.behaviour.Behaviour:
     )
 
     perception_root.add_children([vision_status, vision_pose, initialpose, global_costmap])
+    
     return perception_root
