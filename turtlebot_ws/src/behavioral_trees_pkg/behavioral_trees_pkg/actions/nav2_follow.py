@@ -14,7 +14,7 @@ from behavioral_trees_pkg.blackboard_keys import BlackboardKeys
 
 FOLLOW_DISTANCE   = 0.3   # [m]  Stop quando robot abbastanza vicino al target
 REPLAN_INTERVAL   = 0.1   # [s]  Quanto spesso viene inviato un nuovo goal (logica preempt)
-MIN_DELTA         = 0.02  # [m]  Spostamento minimo del target per inviare un nuovo goal
+MIN_DELTA         = 0.02  # [m]  Spostamento minimo del goal per inviare un nuovo goal
 
 def _yaw_to_quaternion(yaw: float) -> Quaternion:
 
