@@ -1,62 +1,62 @@
 # 🤖 Intelligent Robot Navigation Project (TurtleBot4)
 
-Questo progetto implementa un sistema avanzato di navigazione autonoma e inseguimento per il **TurtleBot4**, sfruttando **ROS2 Humble**, **Nav2** e i **Behavior Trees**. Il robot è in grado di esplorare un ambiente mappato, individuare un target specifico (tramite marker ArUco) e inseguirlo in modo reattivo, adattando il proprio comportamento in base al contesto e alla perdita del segnale visivo.
+This project implements an advanced autonomous navigation and target-following system for the **TurtleBot4**, built on **ROS2 Humble**, **Nav2** and **Behavior Trees**. The robot explores a mapped environment, detects a specific target (an ArUco marker) and follows it reactively, adapting its behavior to the context and to loss of visual contact.
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **ROS2 Humble**: Framework middleware principale per la comunicazione tra i nodi (pub/sub, service, action).
-- **TurtleBot4 & Nav2**: Piattaforma robotica di base, unita allo stack di Navigation2 per la localizzazione (AMCL), la pianificazione globale e il controllo locale.
-- **PyTrees (`py_trees_ros`)**: Libreria per l'implementazione della logica decisionale tramite Behavior Trees, garantendo reattività, modularità e una chiara gerarchia dei task.
-- **OpenCV & Oak-D Camera**: Utilizzati per la computer vision e la percezione spaziale, in particolare per il rilevamento real-time di marker **ArUco** (`aruco_tf_bridge.py`).
-- **Filtro di Kalman**: Implementato all'interno del modulo di tracking visivo per stimare la posizione del target e gestire occlusioni temporanee o perdite repentine di segnale.
+- **ROS2 Humble**: main middleware framework for communication between nodes (pub/sub, services, actions).
+- **TurtleBot4 & Nav2**: the base robotic platform, combined with the Navigation2 stack for localization (AMCL), global planning and local control.
+- **PyTrees (`py_trees_ros`)**: library used to implement the decision logic as Behavior Trees, providing reactivity, modularity and a clear task hierarchy.
+- **OpenCV & OAK-D camera**: used for computer vision and spatial perception, in particular real-time detection of **ArUco** markers (`aruco_tf_bridge.py`).
+- **Kalman filter**: implemented in the visual tracking module to estimate the target's position and handle temporary occlusions or sudden signal loss.
 
 ---
 
-## 🧠 Architettura del Sistema (Behavior Tree)
+## 🧠 System Architecture (Behavior Tree)
 
-La logica decisionale ("il cervello") del robot è modellata in un albero comportamentale asincrono, strutturato per dare sempre priorità alle azioni più critiche. L'architettura è modulare e facilmente scalabile.
+The robot's decision logic (its "brain") is modeled as an asynchronous behavior tree, structured to always prioritize the most critical actions. The architecture is modular and easy to extend.
 
-L'albero principale (`TurtleBot4 Behavior Tree`) esegue parallelamente due macro-rami:
-1. **Perception Tree**: Gestisce costantemente la lettura dei sensori (rilevamento target, stato di navigazione) e aggiorna la **Blackboard** (memoria condivisa dell'albero).
-2. **Main Control Tree**: Un selettore reattivo (`Selector` con `memory=False`) che valuta i comportamenti a ogni esecuzione (tick a 10 Hz), garantendo un'interruzione istantanea dei task a bassa priorità se si verifica una condizione più importante.
+The main tree (`TurtleBot4 Behavior Tree`) runs two branches in parallel:
+1. **Perception Tree**: continuously reads the sensors (target detection, navigation status) and updates the **Blackboard** (the tree's shared memory).
+2. **Main Control Tree**: a reactive selector (`Selector` with `memory=False`) that re-evaluates the behaviors at every tick (10 Hz), so low-priority tasks are interrupted immediately when a more important condition occurs.
 
-### I Tre Stati di Comportamento
+### The Three Behavior States
 
-Il Main Control Tree si divide in 3 rami prioritari gestiti tramite costrutti di *EternalGuard*:
+The Main Control Tree is split into three prioritized branches, each guarded by an *EternalGuard*:
 
-1. 🔴 **Follow Target (Priorità Alta)**
-   - **Condizione:** Il target è attualmente visibile (`TARGET_DETECTED == True`).
-   - **Azione:** Il robot si muove verso il target. Qualsiasi memoria di esplorazione passata viene cancellata. Viene preparato il sistema alla potenziale perdita del target abilitando un flag per la ricerca locale (`LOCAL_EXPLORATION_PENDING = True`).
+1. 🔴 **Follow Target (high priority)**
+   - **Condition:** the target is currently visible (`TARGET_DETECTED == True`).
+   - **Action:** the robot moves toward the target. Any previous exploration memory is cleared, and the system prepares for a possible loss of the target by setting a local-search flag (`LOCAL_EXPLORATION_PENDING = True`).
 
-2. 🟡 **Local Search (Priorità Media)**
-   - **Condizione:** Il target è stato perso (il timeout del filtro di Kalman è scaduto) e un'esplorazione locale è necessaria.
-   - **Azione:** Il robot avvia una ricerca mirata in un'area limitata (zona locale) intorno all'ultima posizione nota del target. Il sistema sceglie in modo intelligente i bivi o i punti di passaggio calcolando la similarità coseno con l'ultima traiettoria di fuga nota.
+2. 🟡 **Local Search (medium priority)**
+   - **Condition:** the target has been lost (the Kalman filter timeout expired) and a local search is needed.
+   - **Action:** the robot searches a limited area around the target's last known position. It chooses junctions and waypoints by computing the cosine similarity with the target's last known escape direction.
 
-3. 🟢 **Global Exploration (Priorità Bassa)**
-   - **Condizione:** L'esplorazione locale è terminata senza successo.
-   - **Azione:** Il robot passa all'esplorazione completa della mappa globale. Calcola dinamicamente i nodi/aree non visitate più vicine e naviga verso di esse. Non appena il target viene rilevato, questo task si interrompe istantaneamente per tornare alla fase di Follow Target.
+3. 🟢 **Global Exploration (low priority)**
+   - **Condition:** the local search ended without finding the target.
+   - **Action:** the robot explores the whole map, dynamically computing the nearest unvisited nodes/areas and navigating toward them. As soon as the target is detected, this task stops immediately and the robot returns to Follow Target.
 
 ---
 
-## 🚀 Come avviare il progetto
+## 🚀 How to Run the Project
 
-Prima di eseguire i comandi, assicurarsi che i servizi del TurtleBot4 siano attivi e che il robot sia sganciato dalla dock-station per muoversi liberamente.
+Before running the commands, make sure the TurtleBot4 services are active and the robot is undocked so it can move freely.
 
-1. **Sincronizzazione orario (consigliata):**
+1. **Time synchronization (recommended):**
    ```bash
    sudo ntpdate ntp.unisa.it
    ```
 
-2. **Riavvio servizi TurtleBot4 e accensione camera:**
+2. **Restart the TurtleBot4 services and turn on the camera:**
    ```bash
-   # Navigare nella cartella scripts del progetto per riavviare i servizi
+   # From the project's scripts folder, restart the services
    bash turtlebot4_restart_services.bash 192.168.0.54
    ```
 
-3. **Lancio Navigazione e Localizzazione (Nav2):**
-   Avviare il server di navigazione con i parametri custom e la mappa corretta:
+3. **Launch navigation and localization (Nav2):**
+   Start the navigation server with the custom parameters and the correct map:
    ```bash
    cd ~/Intelligent_robot_navigation_project/turtlebot_ws/src/map/
    ros2 launch turtlebot4_navigation localization.launch.py map:=diem_map.yaml
@@ -64,24 +64,24 @@ Prima di eseguire i comandi, assicurarsi che i servizi del TurtleBot4 siano atti
    ros2 launch turtlebot4_viz view_robot.launch.py
    ```
 
-4. **Avvio dei nodi del Progetto:**
-   Aprire due nuovi terminali e lanciare i nodi in parallelo:
+4. **Start the project nodes:**
+   Open two new terminals and run the nodes in parallel:
    ```bash
    ros2 run behavioral_trees_pkg aruco_tf_bridge
    ros2 run behavioral_trees_pkg main_tree
    ```
-   *(Oppure, lanciare l'intero stack progettuale tramite launch file):*
+   *(Or launch the whole project stack with the launch file):*
    ```bash
    ros2 launch behavioral_trees_pkg launch_project.launch.py
    ```
 
 ---
 
-## 📁 Struttura della Repository
+## 📁 Repository Structure
 
-- **`scripts/`**: Script bash utili per il setup del networking, l'installazione di pacchetti e la configurazione dell'ambiente.
-- **`turtlebot_ws/`**: Workspace ROS2 principale del progetto.
-  - **`src/behavioral_trees_pkg/`**: Core del progetto. Contiene il codice Python dell'albero comportamentale (`main_tree.py`), i sottonodi (`trees/`, `actions/`, `exploration/`), la logica di percezione visiva (`vision/`) e i file di configurazione (`configs/`).
-  - **`src/map/`**: File della mappa utilizzata dal sistema di navigazione (`diem_map.yaml`).
-- **`comandi_turtlebot.txt`**: Elenco sintetico di comandi base per l'operatività del TurtleBot4.
-- **`requirements.txt`**: Istruzioni su come inizializzare `rosdep` e installare le dipendenze di ROS necessarie.
+- **`scripts/`**: bash scripts for network setup, package installation and environment configuration.
+- **`turtlebot_ws/`**: the project's main ROS2 workspace.
+  - **`src/behavioral_trees_pkg/`**: the core of the project. It contains the Python code of the behavior tree (`main_tree.py`), its subtrees and nodes (`trees/`, `actions/`, `exploration/`), the visual perception logic (`vision/`) and the configuration files (`configs/`).
+  - **`src/map/`**: the map used by the navigation system (`diem_map.yaml`).
+- **`comandi_turtlebot.txt`**: a short list of basic TurtleBot4 commands (in Italian).
+- **`requirements.txt`**: instructions to initialize `rosdep` and install the required ROS dependencies.
